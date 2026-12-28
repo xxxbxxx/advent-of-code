@@ -16,8 +16,8 @@ pub fn build(b: *std.Build) void {
     const problems = [_]Problem{
         //.{ .year = "2026", .day = "day01" },
         //.{ .year = "2026", .day = "alldays" }, // alldays in one exe
-        //.{ .year = "2025", .day = "alldays" }, // alldays in one exe
-        //.{ .year = "2024", .day = "alldays" }, // alldays in one exe
+        .{ .year = "2025", .day = "alldays" }, // alldays in one exe
+        .{ .year = "2024", .day = "alldays" }, // alldays in one exe
         .{ .year = "2023", .day = "alldays" }, // alldays in one exe
         //.{ .year = "2022", .day = "alldays" }, // alldays in one exe
         .{ .year = "2021", .day = "alldays" }, // alldays in one exe
@@ -111,7 +111,7 @@ pub fn build(b: *std.Build) void {
         }
     }
 
-    const test_step = b.step("test", "Test all days of 2020, 2021, 2023");
+    const test_step = b.step("test", "Test all days of 2020, 2021, 2022, 2023, 2024, 2025, 2026");
     {
         const test_cmd20 = b.addTest(.{
             .root_module = b.createModule(.{
@@ -140,6 +140,23 @@ pub fn build(b: *std.Build) void {
         });
         test_cmd23.root_module.addImport("tools", tools_module_v2);
 
+        const test_cmd24 = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("2024/alldays.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        test_cmd24.root_module.addImport("tools", tools_module_v2);
+
+        const test_cmd25 = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("2025/alldays.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        test_cmd25.root_module.addImport("tools", tools_module_v2);
 
         const test_tools = b.addTest(.{
             .root_module = b.createModule(.{
@@ -149,8 +166,8 @@ pub fn build(b: *std.Build) void {
             }),
         });
 
-        _ = .{ test_tools, test_cmd20, test_cmd21, test_cmd23 };
-        inline for (.{ test_tools, test_cmd20, test_cmd21, test_cmd23 }) |cmd| {
+        _ = .{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25 };
+        inline for (.{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25 }) |cmd| {
             const run_cmd = b.addRunArtifact(cmd);
             test_step.dependOn(&cmd.step);
             test_step.dependOn(&run_cmd.step);

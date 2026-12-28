@@ -4,6 +4,7 @@ const std = @import("std");
 const tools_v1 = @import("tools.zig");
 const assert = std.debug.assert;
 const print = std.debug.print;
+pub const simplexe = @import("simplexe.zig");
 
 pub const tracy = @import("tracy.zig");
 pub const RunError = tools_v1.RunError;
@@ -457,4 +458,5 @@ pub fn ppcm(_a: anytype, _b: anytype) @TypeOf(_a) {
 
 test {
     _ = @import("tools.zig");
+    _ = @import("simplexe.zig");
 }
