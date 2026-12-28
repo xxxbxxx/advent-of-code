@@ -15,7 +15,7 @@ pub fn build(b: *std.Build) void {
     };
     const problems = [_]Problem{
         //.{ .year = "2026", .day = "day01" },
-        //.{ .year = "2026", .day = "alldays" }, // alldays in one exe
+        .{ .year = "2026", .day = "alldays" }, // alldays in one exe
         .{ .year = "2025", .day = "alldays" }, // alldays in one exe
         .{ .year = "2024", .day = "alldays" }, // alldays in one exe
         .{ .year = "2023", .day = "alldays" }, // alldays in one exe
@@ -158,6 +158,15 @@ pub fn build(b: *std.Build) void {
         });
         test_cmd25.root_module.addImport("tools", tools_module_v2);
 
+        const test_cmd26 = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("2026/alldays.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        test_cmd26.root_module.addImport("tools", tools_module_v2);
+
         const test_tools = b.addTest(.{
             .root_module = b.createModule(.{
                 .root_source_file = b.path("common/tools_v2.zig"),
@@ -166,8 +175,8 @@ pub fn build(b: *std.Build) void {
             }),
         });
 
-        _ = .{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25 };
-        inline for (.{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25 }) |cmd| {
+        _ = .{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25, test_cmd26 };
+        inline for (.{ test_tools, test_cmd20, test_cmd21, test_cmd23, test_cmd24, test_cmd25, test_cmd26 }) |cmd| {
             const run_cmd = b.addRunArtifact(cmd);
             test_step.dependOn(&cmd.step);
             test_step.dependOn(&run_cmd.step);
