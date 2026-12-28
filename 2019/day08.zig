@@ -20,7 +20,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 continue;
             all_layers[ilayer][ipix] = c;
             ipix += 1;
-            if (ipix >= @typeInfo(Layer).Array.len) {
+            if (ipix >= @typeInfo(Layer).array.len) {
                 ipix = 0;
                 ilayer += 1;
             }
@@ -32,7 +32,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var best_zeroes: u32 = 99999;
     var best_result: u32 = undefined;
     for (layers) |layer| {
-        var digits = [1]u32{0} ** 10;
+        var digits: [10]u32 = @splat(0);
         for (layer) |pix| {
             digits[pix - '0'] += 1;
         }

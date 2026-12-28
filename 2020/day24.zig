@@ -11,7 +11,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
 
     var map = Map{ .default_tile = 0 };
     {
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             var i: usize = 0;
             var p = Vec2{ .x = 0, .y = 0 };
@@ -130,6 +130,35 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\sesenwnenenewseeswwswswwnenewsewsw
+        \\neeenesenwnwwswnenewnwwsewnenwseswesw
+        \\seswneswswsenwwnwse
+        \\nwnwneseeswswnenewneswwnewseswneseene
+        \\swweswneswnenwsewnwneneseenw
+        \\eesenwseswswnenwswnwnwsewwnwsene
+        \\sewnenenenesenwsewnenwwwse
+        \\wenwwweseeeweswwwnwwe
+        \\wsweesenenewnwwnwsenewsenwwsesesenwne
+        \\neeswseenwwswnwswswnw
+        \\nenwswwsewswnenenewsenwsenwnesesenew
+        \\enewnwewneswsewnwswenweswnenwsenwsw
+        \\sweneswneswneneenwnewenewwneswswnese
+        \\swwesenesewenwneswnwwneseswwne
+        \\enesenwswwswneneswsenwnewswseenwsese
+        \\wnwnesenesenenwwnenwsewesewsesesew
+        \\nenewswnwewswnenesenwnesewesw
+        \\eneswnwswnwsenenwnwnwwseeswneewsenese
+        \\neswnwewnwnwseenwseesewsenwsweewe
+        \\wseweeenwnesenwwwswnew
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("10", res[0]);
+    try std.testing.expectEqualStrings("2208", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day24.txt", run);

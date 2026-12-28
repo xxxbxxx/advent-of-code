@@ -42,8 +42,8 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const ans2 = ans: {
         const min = map.bbox.min;
         const max = map.bbox.max;
-        var history = std.StringArrayHashMap(usize).init(allocator);
-        defer history.deinit();
+        var history: std.array_hash_map.String(usize) = .empty;
+        defer history.deinit(allocator);
 
         for (0..1000000000) |i| {
             inline for (.{ .{ true, 1 }, .{ true, 0 }, .{ false, 1 }, .{ false, 0 } }) |step| {
@@ -79,7 +79,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
 
             const m = try arena.dupe(u8, &map.map);
-            if (try history.fetchPut(m, i)) |KV| {
+            if (try history.fetchPut(allocator, m, i)) |KV| {
                 const idx_loop_start = KV.value;
                 const idx_loop_end = i;
                 const final_loop_pos = ((1000000000 - 1) - idx_loop_start) % (idx_loop_end - idx_loop_start);

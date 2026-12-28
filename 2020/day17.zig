@@ -167,4 +167,16 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     };
 }
 
+test {
+    const res = try run(
+        \\.#.
+        \\..#
+        \\###
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("112", res[0]);
+    try std.testing.expectEqualStrings("848", res[1]);
+}
+
 pub const main = tools.defaultMain("2020/input_day17.txt", run);

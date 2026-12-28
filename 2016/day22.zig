@@ -9,14 +9,17 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day22.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day22.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Disk = struct {
@@ -30,7 +33,7 @@ pub fn main() anyerror!void {
     const discs = blk: {
         var len: usize = 0;
 
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         while (it.next()) |line| {
             // "Filesystem              Size  Used  Avail  Use%"
             // "/dev/grid/node-x19-y28   85T   68T    17T   80%"
@@ -58,6 +61,7 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("=== part1 ===========================\n", .{});
+    try stdout.flush();
     var w: u32 = 0;
     var h: u32 = 0;
     {
@@ -78,13 +82,15 @@ pub fn main() anyerror!void {
         w += 1;
         h += 1;
         try stdout.print("pair count={}, size={}x{}, nbnodes={}\n", .{ count, w, h, discs.len });
+        try stdout.flush();
     }
 
     try stdout.print("=== part2 ===========================\n", .{});
+    try stdout.flush();
     {
         // Je pense qu'il faut observer que en fait tout est plein à >50%, et que donc
         //  les seuls trucs utiles à traquer sont la case vide et les doi. (car on pourra jamais merger deux nodes)
-        const Usage = packed struct {
+        const Usage = bitpack struct {
             doi: u1,
             used: u15,
         };
@@ -140,6 +146,7 @@ pub fn main() anyerror!void {
         while (dfs.pop()) |node| {
             if (node.state[0 + stride * 0] == .doi) {
                 try stdout.print("got the data in {} steps:  {}\n", .{ node.steps, node.trace.text[0..node.trace.len] });
+                try stdout.flush();
                 if (best == null or best.? > node.steps)
                     best = node.steps;
                 continue;

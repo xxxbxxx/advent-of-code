@@ -29,12 +29,12 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     //defer arena_alloc.deinit();
     //const arena = arena_alloc.allocator();
 
-    var dot_list = std.ArrayList(Vec2).init(gpa);
+    var dot_list = std.array_list.Managed(Vec2).init(gpa);
     defer dot_list.deinit();
     var first_fold: ?[]Vec2 = null;
     defer if (first_fold) |l| gpa.free(l);
 
-    var it = std.mem.tokenize(u8, input, "\n");
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
     while (it.next()) |line| {
         if (tools.match_pattern("{},{}", line)) |val| {
             const v = Vec2{

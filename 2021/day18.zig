@@ -234,7 +234,7 @@ test "operations" {
 
     try std.testing.expect(equal( //
         reduce(add(parse("[[2,[[7,7],7]],[[5,8],[[9,3],[0,2]]]]"), //
-        parse("[[[0,[5,8]],[[1,7],[9,6]]],[[4,[1,2]],[[1,4],2]]]"))), //
+            parse("[[[0,[5,8]],[[1,7],[9,6]]],[[4,[1,2]],[[1,4],2]]]"))), //
         parse("[[[[7,8],[6,6]],[[6,0],[7,7]]],[[[7,8],[8,8]],[[7,9],[0,6]]]]")));
 
     try std.testing.expectEqual(@as(u32, 143), magnitude(parse("[[1,2],[[3,4],5]]")));
@@ -250,10 +250,10 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     //defer arena_alloc.deinit();
     //const arena = arena_alloc.allocator();
 
-    var input_list = std.ArrayList(SnailfishNumber).init(gpa);
+    var input_list = std.array_list.Managed(SnailfishNumber).init(gpa);
     defer input_list.deinit();
 
-    var it = std.mem.tokenize(u8, input, "\n");
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
     while (it.next()) |line| {
         const snail = parse(line);
         try input_list.append(snail);

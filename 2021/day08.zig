@@ -15,17 +15,17 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         patterns: [10]Afficheur,
         output: [4]Afficheur,
     };
-    var list0 = std.ArrayList(Entry).init(gpa);
+    var list0 = std.array_list.Managed(Entry).init(gpa);
     defer list0.deinit();
     {
         try list0.ensureTotalCapacity(input.len / 80);
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             var e: Entry = undefined;
-            var it2 = std.mem.tokenize(u8, line, "|");
+            var it2 = std.mem.tokenizeAny(u8, line, "|");
             {
                 const patterns = it2.next().?;
-                var it3 = std.mem.tokenize(u8, patterns, " ");
+                var it3 = std.mem.tokenizeAny(u8, patterns, " ");
                 var i: u32 = 0;
                 while (it3.next()) |segment| : (i += 1) {
                     e.patterns[i] = segment;
@@ -33,7 +33,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             }
             {
                 const outputs = it2.next().?;
-                var it3 = std.mem.tokenize(u8, outputs, " ");
+                var it3 = std.mem.tokenizeAny(u8, outputs, " ");
                 var i: u32 = 0;
                 while (it3.next()) |segment| : (i += 1) {
                     e.output[i] = segment;
@@ -75,7 +75,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             pub fn computeSymbolOccurences(self: *const @This(), patterns: []const []const u8) [7]u8 {
                 _ = self;
                 assert(patterns.len == 10);
-                var occurences = [1]u8{0} ** 7;
+                var occurences: [7]u8 = @splat(0);
                 for (patterns) |p| {
                     for (p) |c| occurences[c - 'a'] += 1;
                 }
@@ -102,7 +102,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         };
 
         var matcher = Matcher{ .digit_from_invariant = undefined };
-        var invariant_collision = [1]bool{false} ** 256;
+        var invariant_collision: [256]bool = @splat(false);
         const occurences = matcher.computeSymbolOccurences(&models);
         for (models, 0..) |m, digit| {
             const invariant = Matcher.computeInvariant(m, occurences);
@@ -179,7 +179,7 @@ test {
         \\dbcfg fgd bdegcaf fgec aegbdf ecdfab fbedc dacgb gdcebf gf | cefg dcbef fcge gbcadfe
         \\bdfegc cbegaf gecbf dfcage bdacg ed bedf ced adcbefg gebcd | ed bcgafe cdgba cbgef
         \\egadfb cdbfeg cegd fecab cgb gbdefca cg fgcdab egfdb bfceg | gbdfcae bgc cg cgb
-        \\gcafb gcf dcaebfg ecagb gf abcdeg gaef cafbge fdbac fegbdc | fgae cfgab fg bagce        
+        \\gcafb gcf dcaebfg ecagb gf abcdeg gaef cafbge fdbac fegbdc | fgae cfgab fg bagce
     , std.testing.allocator);
     defer std.testing.allocator.free(res[0]);
     defer std.testing.allocator.free(res[1]);

@@ -7,7 +7,7 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
     if (with_trace) std.debug.print(fmt, args);
 }
 
-const Attribs = enum {
+const Attribs = enum(u8) {
     children,
     cats,
     samoyeds,
@@ -20,7 +20,7 @@ const Attribs = enum {
     perfumes,
 
     const asString = comptime blk: {
-        var names = [1][]const u8{""} ** @memberCount(Attribs);
+        var names: [@memberCount(Attribs)][]const u8 = @splat("");
         for (names, 0..) |*n, i| {
             n.* = @memberName(Attribs, i);
         }
@@ -34,7 +34,7 @@ const Aunt = struct {
 
 fn parse_line(line: []const u8) Aunt {
     // Sue 279: perfumes: 9, cars: 8, vizslas: 2
-    var aunt = Aunt{ .name = undefined, .att = [1]?u32{null} ** @memberCount(Attribs) };
+    var aunt = Aunt{ .name = undefined, .att = @splat(null) };
 
     var slice = line;
     var sep = std.mem.indexOf(u8, slice, ": ");
@@ -68,29 +68,30 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day16.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day16.txt", allocator, .limited(1024 * 1024));
 
     var clues: [@memberCount(Attribs)]u32 = undefined;
-    clues[@intFromEnum(Attribs.children)] = 3;
-    clues[@intFromEnum(Attribs.cats)] = 7;
-    clues[@intFromEnum(Attribs.samoyeds)] = 2;
-    clues[@intFromEnum(Attribs.pomeranians)] = 3;
-    clues[@intFromEnum(Attribs.akitas)] = 0;
-    clues[@intFromEnum(Attribs.vizslas)] = 0;
-    clues[@intFromEnum(Attribs.goldfish)] = 5;
-    clues[@intFromEnum(Attribs.trees)] = 3;
-    clues[@intFromEnum(Attribs.cars)] = 2;
-    clues[@intFromEnum(Attribs.perfumes)] = 1;
+    clues[@backingInt(Attribs.children)] = 3;
+    clues[@backingInt(Attribs.cats)] = 7;
+    clues[@backingInt(Attribs.samoyeds)] = 2;
+    clues[@backingInt(Attribs.pomeranians)] = 3;
+    clues[@backingInt(Attribs.akitas)] = 0;
+    clues[@backingInt(Attribs.vizslas)] = 0;
+    clues[@backingInt(Attribs.goldfish)] = 5;
+    clues[@backingInt(Attribs.trees)] = 3;
+    clues[@backingInt(Attribs.cars)] = 2;
+    clues[@backingInt(Attribs.perfumes)] = 1;
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     var combi: u32 = 1;
     while (it.next()) |line| {
         const aunt = parse_line(line);
 
         var ok = true;
         for (aunt.att, 0..) |att, i| {
-            const e = @as(Attribs, @enumFromInt(@as(u4, @intCast(i))));
+            const e = @as(Attribs, @fromBackingInt(i));
             if (att) |a| {
                 ok = ok and switch (e) {
                     .cats, .trees => (a > clues[i]),
@@ -103,8 +104,12 @@ pub fn main() anyerror!void {
             trace("{}\n", aunt);
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("pass = {} \n", text.len);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

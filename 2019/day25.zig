@@ -45,7 +45,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -86,14 +86,14 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
         .trace = Trace{ .len = 0, .commands = undefined },
     });
 
-    var rooms = std.ArrayList(Room).init(allocator);
+    var rooms = std.array_list.Managed(Room).init(allocator);
     defer rooms.deinit();
     {
         const room0 = try rooms.addOne();
         room0.name = "the void";
     }
 
-    var items = std.ArrayList([]const u8).init(allocator);
+    var items = std.array_list.Managed([]const u8).init(allocator);
     defer items.deinit();
     try items.append("infinite loop");
     try items.append("giant electromagnet");
@@ -108,9 +108,11 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const ans1 = ans: {
         if (interractive) {
             const stdin = &std.io.getStdIn().reader();
-            const stdout = std.io.getStdOut().writer();
+            var stdout_buffer: [1024]u8 = undefined;
+            var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+            const stdout = &stdout_writer.interface;
             cpu.boot(boot_image);
-            _ = async cpu.run();
+            cpu.run();
             while (true) {
                 assert(!cpu.is_halted());
                 if (cpu.io_mode == .input) {
@@ -122,16 +124,17 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                 if (cpu.io_mode == .output) {
                     //trace("{s} outputs {}\n", .{ cpu.name, cpu.io_port });
                     stdout.writeByte(@intCast(cpu.io_port)) catch return error.UnsupportedInput;
+                    try stdout.flush();
                 }
                 //trace("resuming {s}\n", .{cpu.name});
-                resume cpu.io_runframe;
+                cpu.run();
             }
             unreachable;
         } else {
             while (bfs.pop()) |node| {
                 cpu.boot(boot_image);
                 // trace("starting {s}\n", .{cpu.name});
-                _ = async cpu.run();
+                cpu.run();
 
                 // replay commands
                 // trace("applying commands: {}\n", .{node.trace.commands[0..node.trace.len]});
@@ -149,12 +152,12 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                                 unreachable;
                             }
                             // drop output
-                            resume cpu.io_runframe;
+                            cpu.run();
                         }
 
                         cpu.io_port = command;
 
-                        resume cpu.io_runframe;
+                        cpu.run();
                     }
                 }
 
@@ -170,7 +173,8 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                             const sentence = "You should be able to get in by typing ";
                             if (std.mem.indexOf(u8, &desc, sentence)) |index| {
                                 const str = desc[index + sentence.len ..];
-                                const code = std.mem.tokenize(u8, str, " ").next().?;
+                                var it = std.mem.tokenizeAny(u8, str, " ");
+                                const code = it.next().?;
                                 break :ans try std.fmt.parseInt(u64, code, 10);
                             }
                             unreachable;
@@ -182,7 +186,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                             desc[out] = @intCast(cpu.io_port);
                             out += 1;
                         }
-                        resume cpu.io_runframe;
+                        cpu.run();
                     }
 
                     // trace("parsing desc: {s}\n", .{desc[0..out]});
@@ -199,7 +203,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                             items,
                             done,
                         } = .title;
-                        var it = std.mem.tokenize(u8, desc[0..out], "\n");
+                        var it = std.mem.tokenizeAny(u8, desc[0..out], "\n");
                         while (it.next()) |line0| {
                             const line = std.mem.trim(u8, line0, " \n\r\t");
                             if (line.len == 0)

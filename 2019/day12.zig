@@ -82,10 +82,10 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         trace("start: {}, {}\n", .{ total, center });
     }
 
-    var tables = [_]Hash{ Hash.init(allocator), Hash.init(allocator), Hash.init(allocator) };
+    var tables = [_]Hash{ .empty, .empty, .empty };
     defer {
         for (&tables) |*t| {
-            t.deinit();
+            t.deinit(allocator);
         }
     }
     {
@@ -94,7 +94,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 .pos = .{ initial_state[0].pos[a], initial_state[1].pos[a], initial_state[2].pos[a], initial_state[3].pos[a] },
                 .vel = .{ initial_state[0].vel[a], initial_state[1].vel[a], initial_state[2].vel[a], initial_state[3].vel[a] },
             };
-            _ = try tables[a].put(axis, {});
+            _ = try tables[a].put(allocator, axis, {});
         }
     }
     var axis_repeat = [3]?u32{ null, null, null };
@@ -133,7 +133,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 .pos = .{ next[0].pos[a], next[1].pos[a], next[2].pos[a], next[3].pos[a] },
                 .vel = .{ next[0].vel[a], next[1].vel[a], next[2].vel[a], next[3].vel[a] },
             };
-            if (try tables[a].fetchPut(axis, {})) |_| {
+            if (try tables[a].fetchPut(allocator, axis, {})) |_| {
                 axr.* = step;
                 trace("REPEAT{} step n°{}  {},{},{},{}\n", .{ a, step, next[0].pos[a], next[1].pos[a], next[2].pos[a], next[3].pos[a] }); // next[0]
             }
@@ -158,15 +158,20 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var debug_allocator: std.heap.DebugAllocator(.{}) = .init;
+    defer _ = debug_allocator.deinit();
+    const gpa = debug_allocator.allocator();
 
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
+    const io = std.Io.Threaded.global_single_threaded.io();
 
-    const allocator = arena.allocator();
-    const ans = try run("", allocator);
-    defer allocator.free(ans[0]);
-    defer allocator.free(ans[1]);
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
+
+    const ans = try run("", gpa);
+    defer gpa.free(ans[0]);
+    defer gpa.free(ans[1]);
 
     try stdout.print("PART 1: {s}\nPART 2: {s}\n", .{ ans[0], ans[1] });
+    try stdout.flush();
 }

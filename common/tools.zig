@@ -3,30 +3,32 @@ const assert = std.debug.assert;
 const print = std.debug.print;
 
 pub const RunError = std.mem.Allocator.Error || std.fmt.ParseIntError || error{ UnsupportedInput, InvalidEnumName, UnexpectedEOS };
-const MainError = RunError || std.fs.File.OpenError || std.fs.File.ReadError || std.fs.File.SeekError || std.fs.File.WriteError;
+const MainError = RunError || std.Io.Dir.ReadFileAllocError || std.Io.Writer.Error;
 
-pub fn defaultMain(comptime input_fname: []const u8, comptime runFn: fn (input: []const u8, allocator: std.mem.Allocator) RunError![2][]const u8) fn () MainError!void {
+pub fn defaultMain(comptime input_fname: []const u8, comptime runFn: fn (input: []const u8, gpa: std.mem.Allocator) RunError![2][]const u8) fn (std.process.Init) MainError!void {
+    const Adaptor = struct {
+        fn runadapt(input: []const u8, arena: std.mem.Allocator, gpa: std.mem.Allocator) RunError![2][]const u8 {
+            const answer = try runFn(input, gpa);
+            defer {
+                gpa.free(answer[0]);
+                gpa.free(answer[1]);
+            }
+            return .{ try arena.dupe(u8, answer[0]), try arena.dupe(u8, answer[1]) };
+        }
+    };
+    return defaultMain2(input_fname, Adaptor.runadapt);
+}
+
+pub fn defaultMain2(comptime input_fname: []const u8, comptime runFn: fn (input: []const u8, arena: std.mem.Allocator, gpa: std.mem.Allocator) RunError![2][]const u8) fn (std.process.Init) MainError!void {
     const T = struct {
-        pub fn main() MainError!void {
-            const stdout = std.io.getStdOut().writer();
+        pub fn main(init: std.process.Init) MainError!void {
+            const text = if (input_fname.len > 0) try std.Io.Dir.cwd().readFileAlloc(init.io, input_fname, init.arena.allocator(), .limited(1024 * 1024)) else "";
 
-            var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-            defer _ = gpa.deinit();
-            const allocator = gpa.allocator();
+            var stdout_buffer: [1024]u8 = undefined;
+            var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), init.io, &stdout_buffer);
+            const stdout = &stdout_file_writer.interface;
 
-            //var args_it = std.process.args();
-            //defer args_it.deinit();
-            //const prog_name = try args_it.next(allocator) orelse @panic("Could not find self argument");
-            //allocator.free(prog_name);
-            //const short_name = std.fs.path.basename(prog_name);
-
-            const limit = 1024 * 1024;
-            const text = if (input_fname.len > 0) try std.fs.cwd().readFileAlloc(allocator, input_fname, limit) else "";
-            defer if (text.len > 0) allocator.free(text);
-
-            const answer = try runFn(text, allocator);
-            defer allocator.free(answer[0]);
-            defer allocator.free(answer[1]);
+            const answer = try runFn(text, init.arena.allocator(), init.gpa);
 
             try stdout.print("{s}:\n", .{input_fname});
             for (answer, 0..) |ans, i| {
@@ -37,6 +39,7 @@ pub fn defaultMain(comptime input_fname: []const u8, comptime runFn: fn (input: 
                     try stdout.print("\tPART {d}: {s}\n", .{ i + 1, ans });
                 }
             }
+            try stdout.flush();
         }
     };
     return T.main;
@@ -558,8 +561,11 @@ pub fn BestFirstSearch(comptime State: type, comptime Trace: type) type {
 
         const Self = @This();
         const Agenda = std.PriorityDequeue(*Node, void, compare_ratings);
-        const VisitedNodes = if (State == []const u8) std.StringHashMap(*const Node) else std.AutoHashMap(State, *const Node);
+        const VisitedNodes = if (State == []const u8) std.StringHashMap(*const Node) //
+            else if (@typeInfo(State) == .@"struct" and @hasDecl(State, "HashCtx")) std.HashMap(State, *const Node, State.HashCtx, 80) //
+            else std.AutoHashMap(State, *const Node);
 
+        allocator: std.mem.Allocator,
         arena: std.heap.ArenaAllocator,
         agenda: Agenda,
         recyclebin: ?*Node,
@@ -571,15 +577,16 @@ pub fn BestFirstSearch(comptime State: type, comptime Trace: type) type {
 
         pub fn init(allocator: std.mem.Allocator) Self {
             return Self{
+                .allocator = allocator,
                 .arena = std.heap.ArenaAllocator.init(allocator),
-                .agenda = Self.Agenda.init(allocator, {}),
+                .agenda = .empty,
                 .recyclebin = null,
-                .visited = Self.VisitedNodes.init(allocator),
+                .visited = .empty,
             };
         }
         pub fn deinit(s: *Self) void {
-            s.visited.deinit();
-            s.agenda.deinit();
+            s.visited.deinit(s.allocator);
+            s.agenda.deinit(s.allocator);
             s.arena.deinit();
         }
         pub fn insert(s: *Self, node: Node) !void {
@@ -593,15 +600,15 @@ pub fn BestFirstSearch(comptime State: type, comptime Trace: type) type {
             s.recyclebin = null;
             poolelem.* = node;
 
-            try s.agenda.add(poolelem);
+            try s.agenda.push(s.allocator, poolelem);
 
-            if (try s.visited.fetchPut(node.state, poolelem)) |kv| { // overwriten state with better cost?
+            if (try s.visited.fetchPut(s.allocator, node.state, poolelem)) |kv| { // overwriten state with better cost?
                 assert(kv.value != poolelem);
                 var it = s.agenda.iterator();
                 var i: usize = 0;
                 while (it.next()) |n| : (i += 1) {
                     if (n == kv.value) {
-                        const removed = s.agenda.removeIndex(i);
+                        const removed = s.agenda.popIndex(i);
                         assert(removed == kv.value);
                         s.recyclebin = removed;
                         break;
@@ -610,7 +617,7 @@ pub fn BestFirstSearch(comptime State: type, comptime Trace: type) type {
             }
         }
         pub fn pop(s: *Self) ?Node {
-            if (s.agenda.removeMinOrNull()) |n| {
+            if (s.agenda.popMin()) |n| {
                 // s.recyclebin = n;  non! car le ptr est aussi dans s.visited
                 return n.*;
             } else {
@@ -730,7 +737,7 @@ fn match_pattern_common(comptime pattern: []const u8, text: []const u8, radix: u
     var in: usize = 0;
     var out: usize = 0;
     var values: [9]Arg = undefined;
-    var it = std.mem.split(u8, pattern, "{}");
+    var it = std.mem.splitSequence(u8, pattern, "{}");
 
     const firstpart = it.next() orelse return null;
     if (txt.len < firstpart.len)
@@ -772,10 +779,7 @@ pub fn fmt_bufAppend(storage: []u8, i: *usize, comptime fmt: []const u8, v: anyt
 }
 
 pub fn nameToEnum(T: anytype, name: []const u8) !T {
-    for (std.meta.fieldNames(T), 0..) |it, i| {
-        if (std.mem.eql(u8, it, name))
-            return std.meta.intToEnum(T, i) catch unreachable;
-    } else return error.InvalidEnumName;
+    return std.meta.stringToEnum(T, name) orelse error.InvalidEnumName;
 }
 
 // -----------------------------------------------------------
@@ -783,10 +787,7 @@ pub fn nameToEnum(T: anytype, name: []const u8) !T {
 // -----------------------------------------------------------
 
 pub fn ModArith(comptime T: type) type {
-    assert(@typeInfo(T) == .Int);
-    var T2Info = @typeInfo(T);
-    T2Info.Int.bits *= 2; // to fit temp values of T * T
-    const T2 = @Type(T2Info);
+    const T2 = @Int(@typeInfo(T).int.signedness, @typeInfo(T).int.bits * 2); // to fit temp values of T * T
 
     return struct {
         fn mod(a: T2, m: T) T {
@@ -905,7 +906,7 @@ pub const IntCode_Computer = struct {
     memory: []Data,
     io_mode: IOMode = undefined,
     io_port: Data = undefined,
-    io_runframe: @Frame(run) = undefined,
+    async_state: union(enum) { run: void, write: void, read: usize } = .run,
     name: []const u8,
 
     debug_trace: bool = false,
@@ -946,26 +947,24 @@ pub const IntCode_Computer = struct {
 
     const insn_table = build_instruction_table();
 
-    fn add_insn(op: Operation, name: []const u8, code: u8, operands: []const OperandType, table: []Instruction) void {
-        table[code].op = op;
-        table[code].name = name;
-        table[code].operands = operands;
-    }
     fn build_instruction_table() [100]Instruction {
-        var table = [1]Instruction{.{ .op = Operation.err, .name = "invalid", .operands = &[_]OperandType{} }} ** 100;
+        var table: [100]Instruction = undefined;
+        for (&table) |*it| {
+            it.* = .{ .op = Operation.err, .name = "invalid", .operands = &.{} };
+        }
 
-        add_insn(.hlt, "ctl.HALT", 99, &[_]OperandType{}, &table);
-        add_insn(.jne, "ctl.JNE", 5, &[_]OperandType{ .any, .any }, &table); // jump-if-true
-        add_insn(.jeq, "ctl.JEQ", 6, &[_]OperandType{ .any, .any }, &table); // jump-if-false
+        table[99] = .{ .op = .hlt, .name = "ctl.HALT", .operands = &.{} };
+        table[5] = .{ .op = .jne, .name = "ctl.JNE", .operands = &.{ .any, .any } }; // jump-if-true
+        table[6] = .{ .op = .jeq, .name = "ctl.JEQ", .operands = &.{ .any, .any } }; // jump-if-false
 
-        add_insn(.add, "alu.ADD", 1, &[_]OperandType{ .any, .any, .adr }, &table);
-        add_insn(.mul, "alu.MUL", 2, &[_]OperandType{ .any, .any, .adr }, &table);
-        add_insn(.slt, "alu.SLT", 7, &[_]OperandType{ .any, .any, .adr }, &table); // set if less than
-        add_insn(.seq, "alu.SEQ", 8, &[_]OperandType{ .any, .any, .adr }, &table); // set if zero
-        add_insn(.arb, "alu.ARB", 9, &[_]OperandType{.any}, &table); // adjust relative base
+        table[1] = .{ .op = .add, .name = "alu.ADD", .operands = &.{ .any, .any, .adr } };
+        table[2] = .{ .op = .mul, .name = "alu.MUL", .operands = &.{ .any, .any, .adr } };
+        table[7] = .{ .op = .slt, .name = "alu.SLT", .operands = &.{ .any, .any, .adr } }; // set if less than
+        table[8] = .{ .op = .seq, .name = "alu.SEQ", .operands = &.{ .any, .any, .adr } }; // set if zero
+        table[9] = .{ .op = .arb, .name = "alu.ARB", .operands = &.{.any} }; // adjust relative base
 
-        add_insn(.in, "io.IN  ", 3, &[_]OperandType{.adr}, &table);
-        add_insn(.out, "io.OUT ", 4, &[_]OperandType{.any}, &table);
+        table[3] = .{ .op = .in, .name = "io.IN  ", .operands = &.{.adr} };
+        table[4] = .{ .op = .out, .name = "io.OUT ", .operands = &.{.any} };
 
         return table;
     }
@@ -998,9 +997,9 @@ pub const IntCode_Computer = struct {
         return ParsedOpcode{
             .opcode = @intCast(opcode_and_modes[0]),
             .modes = [3]OperandMode{
-                @enumFromInt(opcode_and_modes[1]),
-                @enumFromInt(opcode_and_modes[2]),
-                @enumFromInt(opcode_and_modes[3]),
+                @fromBackingInt(@intCast(opcode_and_modes[1])),
+                @fromBackingInt(@intCast(opcode_and_modes[2])),
+                @fromBackingInt(@intCast(opcode_and_modes[3])),
             },
         };
     }
@@ -1036,101 +1035,109 @@ pub const IntCode_Computer = struct {
         output,
     };
     pub fn run(c: *Self) void {
-        while (c.pc != halted) {
-            // decode insn opcode
-            const parsed = parse_opcode_nofail(c.memory[c.pc]);
+        asyncresume: switch (c.async_state) {
+            .run => while (c.pc != halted) {
+                // decode insn opcode
+                const parsed = parse_opcode_nofail(c.memory[c.pc]);
 
-            if (c.debug_trace) {
-                var buf: [100]u8 = undefined;
-                print("[{s}]      {s}\n", .{ c.name, dissamble_insn(&insn_table[parsed.opcode], &parsed.modes, c.memory[c.pc..], &buf) });
-            }
+                if (c.debug_trace) {
+                    var buf: [100]u8 = undefined;
+                    print("[{s}]      {s}\n", .{ c.name, dissamble_insn(&insn_table[parsed.opcode], &parsed.modes, c.memory[c.pc..], &buf) });
+                }
 
-            const operand_len = insn_table[parsed.opcode].operands.len;
-            const op = insn_table[parsed.opcode].op;
-            switch (operand_len) {
-                0 => {
-                    switch (op) {
-                        .hlt => c.pc = halted,
-                        .err => @panic("Illegal instruction"),
-                        else => unreachable,
-                    }
-                },
-                1 => {
-                    switch (op) {
-                        .arb => {
-                            const p = [1]Data{
-                                load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
-                            };
-                            c.pc += 2;
+                const operand_len = insn_table[parsed.opcode].operands.len;
+                const op = insn_table[parsed.opcode].op;
+                switch (operand_len) {
+                    0 => {
+                        switch (op) {
+                            .hlt => c.pc = halted,
+                            .err => @panic("Illegal instruction"),
+                            else => unreachable,
+                        }
+                    },
+                    1 => {
+                        switch (op) {
+                            .arb => {
+                                const p = [1]Data{
+                                    load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
+                                };
+                                c.pc += 2;
 
-                            c.base += p[0];
-                        },
-                        .in => {
-                            const p = [1]Data{
-                                load_param(c.memory[c.pc + 1], .adr, parsed.modes[0], c.base, c.memory),
-                            };
-                            c.pc += 2;
+                                c.base += p[0];
+                            },
+                            .in => {
+                                const p = [1]Data{
+                                    load_param(c.memory[c.pc + 1], .adr, parsed.modes[0], c.base, c.memory),
+                                };
+                                c.pc += 2;
 
-                            c.io_mode = .input;
-                            if (c.debug_trace) print("[{s}] reading...\n", .{c.name});
-                            suspend {
-                                c.io_runframe = @frame().*;
-                            }
-                            if (c.debug_trace) print("[{s}] ...got {}\n", .{ c.name, c.io_port });
-                            c.memory[@intCast(p[0])] = c.io_port;
-                        },
-                        .out => {
-                            const p = [1]Data{
-                                load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
-                            };
-                            c.pc += 2;
+                                c.io_mode = .input;
+                                if (c.debug_trace) print("[{s}] reading...\n", .{c.name});
+                                c.async_state = .{ .read = @intCast(p[0]) };
+                                return;
+                            },
+                            .out => {
+                                const p = [1]Data{
+                                    load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
+                                };
+                                c.pc += 2;
 
-                            c.io_mode = .output;
-                            c.io_port = p[0];
-                            if (c.debug_trace) print("[{s}] writing {}...\n", .{ c.name, c.io_port });
-                            suspend {
-                                c.io_runframe = @frame().*;
-                            }
-                            if (c.debug_trace) print("[{s}] ...ok\n", .{c.name});
-                        },
+                                c.io_mode = .output;
+                                c.io_port = p[0];
+                                if (c.debug_trace) print("[{s}] writing {}...\n", .{ c.name, c.io_port });
+                                c.async_state = .write;
+                                return;
+                            },
 
-                        else => unreachable,
-                    }
-                },
-                2 => {
-                    // load parameters from insn operands
-                    const p = [2]Data{
-                        load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
-                        load_param(c.memory[c.pc + 2], .any, parsed.modes[1], c.base, c.memory),
-                    };
+                            else => unreachable,
+                        }
+                    },
+                    2 => {
+                        // load parameters from insn operands
+                        const p = [2]Data{
+                            load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
+                            load_param(c.memory[c.pc + 2], .any, parsed.modes[1], c.base, c.memory),
+                        };
 
-                    // execute insn
-                    switch (op) {
-                        .jne => c.pc = if (p[0] != 0) @as(usize, @intCast(p[1])) else c.pc + 3,
-                        .jeq => c.pc = if (p[0] == 0) @as(usize, @intCast(p[1])) else c.pc + 3,
-                        else => unreachable,
-                    }
-                },
-                3 => {
-                    // load parameters from insn operands
-                    const p = [3]Data{
-                        load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
-                        load_param(c.memory[c.pc + 2], .any, parsed.modes[1], c.base, c.memory),
-                        load_param(c.memory[c.pc + 3], .adr, parsed.modes[2], c.base, c.memory),
-                    };
-                    c.pc += 4;
+                        // execute insn
+                        switch (op) {
+                            .jne => c.pc = if (p[0] != 0) @as(usize, @intCast(p[1])) else c.pc + 3,
+                            .jeq => c.pc = if (p[0] == 0) @as(usize, @intCast(p[1])) else c.pc + 3,
+                            else => unreachable,
+                        }
+                    },
+                    3 => {
+                        // load parameters from insn operands
+                        const p = [3]Data{
+                            load_param(c.memory[c.pc + 1], .any, parsed.modes[0], c.base, c.memory),
+                            load_param(c.memory[c.pc + 2], .any, parsed.modes[1], c.base, c.memory),
+                            load_param(c.memory[c.pc + 3], .adr, parsed.modes[2], c.base, c.memory),
+                        };
+                        c.pc += 4;
 
-                    // execute insn
-                    switch (op) {
-                        .add => c.memory[@intCast(p[2])] = p[0] +% p[1],
-                        .mul => c.memory[@intCast(p[2])] = p[0] *% p[1],
-                        .slt => c.memory[@intCast(p[2])] = @intFromBool(p[0] < p[1]),
-                        .seq => c.memory[@intCast(p[2])] = @intFromBool(p[0] == p[1]),
-                        else => unreachable,
-                    }
-                },
-                else => unreachable,
-            }
+                        // execute insn
+                        switch (op) {
+                            .add => c.memory[@intCast(p[2])] = p[0] +% p[1],
+                            .mul => c.memory[@intCast(p[2])] = p[0] *% p[1],
+                            .slt => c.memory[@intCast(p[2])] = @intFromBool(p[0] < p[1]),
+                            .seq => c.memory[@intCast(p[2])] = @intFromBool(p[0] == p[1]),
+                            else => unreachable,
+                        }
+                    },
+                    else => unreachable,
+                }
+            },
+            .write => {
+                if (c.debug_trace) print("[{s}] ...ok\n", .{c.name});
+                c.async_state = .run;
+                continue :asyncresume .run;
+            },
+            .read => |addr| {
+                if (c.debug_trace) print("[{s}] ...got {}\n", .{ c.name, c.io_port });
+                c.memory[addr] = c.io_port;
+                c.async_state = .run;
+                continue :asyncresume .run;
+            },
         }
     }
 

@@ -9,7 +9,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const ans1 = ans: {
         var pos = Vec2{ 0, 0 };
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             var delta = Vec2{ 0, 0 };
             if (tools.match_pattern("forward {}", line)) |val| {
@@ -29,7 +29,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const ans2 = ans: {
         var pos = Vec2{ 0, 0 };
         var aim: i32 = 0;
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("forward {}", line)) |val| {
                 const x = @as(i32, @intCast(val[0].imm));

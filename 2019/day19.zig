@@ -16,22 +16,22 @@ const Map = tools.Map(u8, 1024 * 2, 1024 * 2, false);
 fn cpu_request(cpu: *Computer, boot_image: []const Computer.Data, in: Vec2) bool {
     cpu.boot(boot_image);
     trace("starting {}\n", .{cpu.name});
-    _ = async cpu.run();
+    cpu.run();
 
     assert(cpu.io_mode == .input);
     cpu.io_port = in.x;
     trace("wrting input to {} = {}\n", .{ cpu.name, cpu.io_port });
-    resume cpu.io_runframe;
+    cpu.run();
 
     assert(cpu.io_mode == .input);
     cpu.io_port = in.y;
     trace("wrting input to {} = {}\n", .{ cpu.name, cpu.io_port });
-    resume cpu.io_runframe;
+    cpu.run();
 
     assert(cpu.io_mode == .output);
     trace("{} outputs {}\n", .{ cpu.name, cpu.io_port });
     const ret = (cpu.io_port != 0);
-    resume cpu.io_runframe;
+    cpu.run();
 
     assert(cpu.is_halted());
 
@@ -89,7 +89,7 @@ fn request_canfit(cpu: *Computer, boot_image: []const Computer.Data, map: *Map, 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -97,7 +97,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");

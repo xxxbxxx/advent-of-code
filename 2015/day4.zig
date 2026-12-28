@@ -32,8 +32,12 @@ pub fn main() anyerror!void {
     for (hash, 0..) |h, i| {
         _ = std.fmt.bufPrint(hexhash[i * 2 ..], "{x:0>2}", h) catch unreachable;
     }
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("answer={} -> {}\n", answer, hexhash);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

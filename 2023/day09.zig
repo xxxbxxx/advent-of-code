@@ -10,15 +10,15 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const histories = blk: {
-        var hists = std.ArrayList([]const i32).init(arena);
+        var hists = std.array_list.Managed([]const i32).init(arena);
         defer hists.deinit();
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
-            var hist = std.ArrayList(i32).init(arena);
+            var hist = std.array_list.Managed(i32).init(arena);
             defer hist.deinit();
             try hist.ensureUnusedCapacity(text.len / 3);
-            var it2 = std.mem.tokenize(u8, line, " ");
+            var it2 = std.mem.tokenizeAny(u8, line, " ");
             while (it2.next()) |num| {
                 const val = std.fmt.parseInt(i32, num, 10) catch continue;
                 try hist.append(val);
@@ -54,7 +54,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 fn predict(allocator: std.mem.Allocator, list: []const i32) !i32 {
     const buf = try allocator.alloc(i32, list.len);
     defer allocator.free(buf);
-    var stack = try std.ArrayList(i32).initCapacity(allocator, list.len);
+    var stack = try std.array_list.Managed(i32).initCapacity(allocator, list.len);
     defer stack.deinit();
 
     var len = list.len - 1;
@@ -80,7 +80,7 @@ fn predict(allocator: std.mem.Allocator, list: []const i32) !i32 {
 fn predictBack(allocator: std.mem.Allocator, list: []const i32) !i32 {
     const buf = try allocator.alloc(i32, list.len);
     defer allocator.free(buf);
-    var stack = try std.ArrayList(i32).initCapacity(allocator, list.len);
+    var stack = try std.array_list.Managed(i32).initCapacity(allocator, list.len);
     defer stack.deinit();
 
     var len = list.len - 1;

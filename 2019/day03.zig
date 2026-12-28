@@ -132,7 +132,7 @@ fn intersects(segs1: []const Segment, segs2: []const Segment) ?Intersec {
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var pool: [1000]Segment = undefined;
 
-    var it = std.mem.split(u8, input, "\n");
+    var it = std.mem.splitScalar(u8, input, '\n');
     const l1 = std.mem.trim(u8, it.next() orelse unreachable, &std.ascii.whitespace);
     const l2 = std.mem.trim(u8, it.next() orelse unreachable, &std.ascii.whitespace);
     const segs1 = parse_segments(l1, pool[0..]);

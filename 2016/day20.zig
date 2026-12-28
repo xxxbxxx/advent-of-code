@@ -9,14 +9,17 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day20.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day20.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Range = struct {
@@ -26,7 +29,7 @@ pub fn main() anyerror!void {
     var blacklist: [1000]Range = undefined;
     var len: usize = 0;
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     while (it.next()) |line| {
         if (tools.match_pattern("{}-{}", line)) |vals| {
             trace("new RANGE {}/{}\n", .{ vals[0], vals[1] });
@@ -107,13 +110,16 @@ pub fn main() anyerror!void {
 
     {
         try stdout.print("====================================\n", .{});
+        try stdout.flush();
         var allowed: usize = 0;
         var prev: u32 = 0;
         for (blacklist[0..len]) |range| {
             try stdout.print("range = {}\n", .{range});
+            try stdout.flush();
             allowed += (range.min - prev);
             prev = if (range.max != 0xFFFFFFFF) range.max + 1 else undefined;
         }
         try stdout.print("allowed = {}\n", .{allowed});
+        try stdout.flush();
     }
 }

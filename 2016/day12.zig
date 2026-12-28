@@ -29,14 +29,17 @@ pub fn match_insn(comptime pattern: []const u8, text: []const u8) ?[2]Arg {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day12.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day12.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Opcode = enum {
@@ -53,7 +56,7 @@ pub fn main() anyerror!void {
     var program: [500]Insn = undefined;
     var program_len: usize = 0;
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     while (it.next()) |line| {
         if (match_insn("cpy {} {}", line)) |vals| {
             trace("cpy {} {}\n", .{ vals[0], vals[1] });
@@ -121,4 +124,5 @@ pub fn main() anyerror!void {
         }
     }
     try stdout.print("a = {}\n", .{c.regs[0]});
+    try stdout.flush();
 }

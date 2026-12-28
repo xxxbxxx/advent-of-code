@@ -53,14 +53,15 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day15.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day15.txt", allocator, .limited(1024 * 1024));
 
     const maxelem = 20;
     var ingred: [maxelem]Ingredient = undefined;
     var popu: u32 = 0;
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     var combi: u32 = 1;
     while (it.next()) |line| {
         ingred[popu] = parse_line(line);
@@ -111,8 +112,12 @@ pub fn main() anyerror!void {
         if (score > best) best = score;
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("pass = {} (FROM {} combis)\n", best, combi);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

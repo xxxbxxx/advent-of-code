@@ -7,10 +7,10 @@ fn maskOf(bit: usize) u26 {
 }
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var table = [_]u26{0} ** 26;
+    var table: [26]u26 = @splat(0);
     var allSteps: u26 = 0;
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("Step {} must be finished before step {} can begin.", line) orelse unreachable;
             const in = fields[0].lit[0] - 'A';

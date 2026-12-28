@@ -31,7 +31,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -39,7 +39,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -63,7 +63,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     robot_cpu.boot(boot_image);
     trace("starting {}\n", .{robot_cpu.name});
-    _ = async robot_cpu.run();
+    robot_cpu.run();
 
     const Move = struct {
         cmd: Computer.Data,
@@ -86,7 +86,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         pos: Vec2,
         moves: u32,
     };
-    const Agenda = std.ArrayList(Node);
+    const Agenda = std.array_list.Managed(Node);
 
     var agenda = Agenda.init(allocator);
     defer agenda.deinit();
@@ -120,7 +120,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             cpu.io_port = m.cmd;
             trace("wrting input to {} = {}\n", .{ cpu.name, cpu.io_port });
             trace("resuming {}\n", .{cpu.name});
-            resume cpu.io_runframe;
+            cpu.run();
 
             assert(!cpu.is_halted() and cpu.io_mode == .output);
             trace("{} outputs {}\n", .{ cpu.name, cpu.io_port });
@@ -134,7 +134,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 RobotOut.empty => {
                     map.set(newpos, MapTiles.empty);
                     trace("resuming {}\n", .{cpu.name});
-                    resume cpu.io_runframe;
+                    cpu.run();
 
                     try agenda.append(Node{
                         .state = cpu.*,

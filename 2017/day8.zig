@@ -16,20 +16,23 @@ fn regIndex(name: []const u8) u32 {
     return num;
 }
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day8.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day8.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
-    var registers = [1]i64{0} ** (27 * 27 * 27);
+    var registers: [27 * 27 * 27]i64 = @splat(0);
     var highest = registers[0];
 
     {
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line0| {
             var dest: ?u32 = null;
             var delta: i64 = undefined;
@@ -114,4 +117,5 @@ pub fn main() anyerror!void {
         if (r > largest) largest = r;
     }
     try stdout.print("largest={}, highest={}\n", .{ largest, highest });
+    try stdout.flush();
 }

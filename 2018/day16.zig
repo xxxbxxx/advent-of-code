@@ -32,8 +32,8 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
 
-    var opcode_table = [_][16]bool{[_]bool{true} ** 16} ** 16;
-    var it = std.mem.tokenize(u8, input_text, "\n\r");
+    var opcode_table: [16][16]bool = @splat(@splat(true));
+    var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
     const ans1 = ans: {
         var nb_triple_abiguous: u32 = 0;
         var it_rollback = it;
@@ -70,7 +70,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
 
             var nb: u32 = 0;
             for (&opcode_table[op], 0..) |*b, i| {
-                const res = eval(@as(Opcode, @enumFromInt(@as(u4, @intCast(i)))), par, before);
+                const res = eval(@as(Opcode, @fromBackingInt(@intCast(i))), par, before);
                 if (!std.mem.eql(u32, &res, &after)) {
                     b.* = false;
                 } else {
@@ -101,7 +101,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                     }
                 }
                 if (nb == 1) {
-                    opcodes[op] = @as(Opcode, @enumFromInt(code));
+                    opcodes[op] = @as(Opcode, @fromBackingInt(code));
                     for (&opcode_table) |*t| {
                         t[code] = false;
                     }

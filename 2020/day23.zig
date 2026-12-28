@@ -3,27 +3,23 @@ const assert = std.debug.assert;
 const tools = @import("tools");
 
 const CupIndex = u24;
-const Cup = packed struct { next: CupIndex };
 
-fn PackedArray(comptime T: type, comptime stride: usize, comptime count: usize) type {
+fn PackedArray(comptime stride: usize, comptime count: usize) type {
     return struct {
         mem: [count * stride]u8,
-        inline fn at(self: *@This(), i: usize) *align(1) T {
-            return @as(*align(1) T, @ptrCast(&self.mem[i * stride]));
+        fn at(self: *@This(), i: usize) *[stride]u8 {
+            return self.mem[i * stride ..][0..stride];
         }
     };
 }
 
-pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var arena = std.heap.ArenaAllocator.init(allocator);
-    defer arena.deinit();
-
-    const cups = try allocator.create(PackedArray(Cup, 3, 1000001));
-    defer allocator.destroy(cups);
+pub fn run(input_text: []const u8, gpa: std.mem.Allocator) ![2][]const u8 {
+    const cups = try gpa.create(PackedArray(3, 1000001));
+    defer gpa.destroy(cups);
 
     if (false) {
         // init circle
-        var circle = tools.CircularBuffer(u8).init(allocator);
+        var circle = tools.CircularBuffer(u8).init(gpa);
         defer circle.deinit();
         for (input_text) |n| {
             try circle.pushTail(n);
@@ -88,9 +84,9 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         const first: CupIndex = input_text[0] - '0';
         var prev = first;
         for (input_text) |num| {
-            const n = num - '0';
-            cups.at(n).next = first;
-            cups.at(prev).next = n;
+            const n: CupIndex = num - '0';
+            cups.at(n).* = @bitCast(first);
+            cups.at(prev).* = @bitCast(n);
             prev = n;
         }
         var cursor = first;
@@ -98,20 +94,20 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         // play turns
         var turn: u32 = 1;
         while (turn <= 100) : (turn += 1) {
-            const cup1 = cups.at(cursor).next;
-            const cup2 = cups.at(cup1).next;
-            const cup3 = cups.at(cup2).next;
-            const next_cursor = cups.at(cup3).next;
+            const cup1: CupIndex = @bitCast(cups.at(cursor).*);
+            const cup2: CupIndex = @bitCast(cups.at(cup1).*);
+            const cup3: CupIndex = @bitCast(cups.at(cup2).*);
+            const next_cursor: CupIndex = @bitCast(cups.at(cup3).*);
 
             var target = cursor;
             while (target == cursor or target == cup1 or target == cup2 or target == cup3) {
                 target = if (target > 1) target - 1 else 9;
             }
 
-            cups.at(cup3).next = cups.at(target).next;
-            cups.at(target).next = cup1;
+            cups.at(cup3).* = cups.at(target).*;
+            cups.at(target).* = @bitCast(cup1);
 
-            cups.at(cursor).next = next_cursor;
+            cups.at(cursor).* = @bitCast(next_cursor);
             cursor = next_cursor;
         }
 
@@ -119,10 +115,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         {
             var ans: [8]u8 = undefined;
             var i: u32 = 0;
-            var cup = cups.at(1).next;
+            var cup: CupIndex = @bitCast(cups.at(1).*);
             while (i < 8) : (i += 1) {
                 ans[i] = @as(u8, @intCast(cup)) + '0';
-                cup = cups.at(cup).next;
+                cup = @bitCast(cups.at(cup).*);
             }
             //std.debug.print("cups= {}\n", .{ans});
             break :ans ans;
@@ -134,27 +130,27 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         const first: CupIndex = input_text[0] - '0';
         var prev = first;
         for (input_text) |num| {
-            const n = num - '0';
-            cups.at(prev).next = n;
+            const n: CupIndex = num - '0';
+            cups.at(prev).* = @bitCast(n);
             prev = n;
         }
         var n: CupIndex = 10;
         while (n <= 1000000) : (n += 1) {
-            cups.at(prev).next = n;
+            cups.at(prev).* = @bitCast(n);
             prev = n;
         }
-        cups.at(1000000).next = first;
+        cups.at(1000000).* = @bitCast(first);
         var cursor = first;
 
         // play turns
         var turn: u32 = 1;
         while (turn <= 10000000) : (turn += 1) {
             const cupcursor_ptr = cups.at(cursor);
-            const cup1 = cupcursor_ptr.next;
-            const cup2 = cups.at(cup1).next;
-            const cup3 = cups.at(cup2).next;
+            const cup1: CupIndex = @bitCast(cupcursor_ptr.*);
+            const cup2: CupIndex = @bitCast(cups.at(cup1).*);
+            const cup3: CupIndex = @bitCast(cups.at(cup2).*);
             const cup3_ptr = cups.at(cup3);
-            const next_cursor = cup3_ptr.next;
+            const next_cursor: CupIndex = @bitCast(cup3_ptr.*);
 
             var target = cursor;
             while (target == cursor or target == cup1 or target == cup2 or target == cup3) {
@@ -162,40 +158,43 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
             }
 
             const cuptarget_ptr = cups.at(target);
-            cup3_ptr.next = cuptarget_ptr.next;
-            cuptarget_ptr.next = cup1;
+            cup3_ptr.* = cuptarget_ptr.*;
+            cuptarget_ptr.* = @bitCast(cup1);
 
-            cupcursor_ptr.next = next_cursor;
+            cupcursor_ptr.* = @bitCast(next_cursor);
             cursor = next_cursor;
         }
 
         {
-            const cup1 = cups.at(1).next;
-            const cup2 = cups.at(cup1).next;
+            const cup1: CupIndex = @bitCast(cups.at(1).*);
+            const cup2: CupIndex = @bitCast(cups.at(cup1).*);
             break :ans @as(u64, @intCast(cup1)) * @as(u64, @intCast(cup2));
         }
     };
 
     return [_][]const u8{
-        try std.fmt.allocPrint(allocator, "{s}", .{ans1}),
-        try std.fmt.allocPrint(allocator, "{}", .{ans2}),
+        try std.fmt.allocPrint(gpa, "{s}", .{ans1}),
+        try std.fmt.allocPrint(gpa, "{}", .{ans2}),
     };
 }
 
-pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+test {
+    const res_a = try run("389125467", std.testing.allocator);
+    defer std.testing.allocator.free(res_a[0]);
+    defer std.testing.allocator.free(res_a[1]);
+    try std.testing.expectEqualStrings("67384529", res_a[0]);
+    try std.testing.expectEqualStrings("149245887792", res_a[1]);
+}
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
+pub fn main(init: std.process.Init) anyerror!void {
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), init.io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
 
-    //  const limit = 1 * 1024 * 1024 * 1024;
-    //  const text = try std.fs.cwd().readFileAlloc(allocator, "2020/input_day23.txt", limit);
-    //  defer allocator.free(text);
-
-    const ans = try run("156794823", allocator);
-    defer allocator.free(ans[0]);
-    defer allocator.free(ans[1]);
+    const ans = try run("156794823", init.gpa);
+    defer init.gpa.free(ans[0]);
+    defer init.gpa.free(ans[1]);
 
     try stdout.print("PART 1: {s}\nPART 2: {s}\n", .{ ans[0], ans[1] });
+    try stdout.flush();
 }

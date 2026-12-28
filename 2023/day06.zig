@@ -10,21 +10,21 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const ans1 = ans: {
-        var times = std.ArrayList(u32).init(arena);
+        var times = std.array_list.Managed(u32).init(arena);
         defer times.deinit();
-        var dists = std.ArrayList(u32).init(arena);
+        var dists = std.array_list.Managed(u32).init(arena);
         defer dists.deinit();
 
-        var it = std.mem.tokenize(u8, input, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("Time: {}", line)) |vals| {
-                var it2 = std.mem.tokenize(u8, vals[0].lit, " ");
+                var it2 = std.mem.tokenizeScalar(u8, vals[0].lit, ' ');
                 while (it2.next()) |num| {
                     try times.append(try std.fmt.parseInt(u32, num, 10));
                 }
             }
             if (tools.match_pattern("Distance: {}", line)) |vals| {
-                var it2 = std.mem.tokenize(u8, vals[0].lit, " ");
+                var it2 = std.mem.tokenizeScalar(u8, vals[0].lit, ' ');
                 while (it2.next()) |num| {
                     try dists.append(try std.fmt.parseInt(u32, num, 10));
                 }
@@ -48,7 +48,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         const race_time, const race_dist = blk: {
             var t: i64 = 0;
             var d: i64 = 0;
-            var it = std.mem.tokenize(u8, input, "\n\r\t");
+            var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
             while (it.next()) |line| {
                 if (tools.match_pattern("Time: {}", line)) |vals| {
                     for (vals[0].lit) |c| {

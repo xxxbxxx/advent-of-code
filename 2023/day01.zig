@@ -10,7 +10,7 @@ const digits = [_][]const u8{ "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const ans1 = ans: {
         var sum: u32 = 0;
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |line| {
             var x: ?u8 = null;
             var y: ?u8 = null;
@@ -30,7 +30,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const ans2 = ans: {
         var sum: usize = 0;
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |line| {
             sum += 10 * x: {
                 var i: usize = 0;

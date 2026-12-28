@@ -36,7 +36,7 @@ fn run_part(initial_color: u1, computer: *Computer, boot_image: []const Computer
     {
         computer.boot(boot_image);
         trace("starting {}\n", .{computer.name});
-        _ = async computer.run();
+        computer.run();
     }
 
     {
@@ -64,7 +64,7 @@ fn run_part(initial_color: u1, computer: *Computer, boot_image: []const Computer
             }
 
             trace("resuming {}\n", .{c.name});
-            resume c.io_runframe;
+            c.run();
         }
     }
 }
@@ -72,7 +72,7 @@ fn run_part(initial_color: u1, computer: *Computer, boot_image: []const Computer
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -80,7 +80,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");

@@ -63,7 +63,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) ![2][]const u8 {
 
     // liste des astéroïdes:
     const asteroids = blk: {
-        var list = std.ArrayList(Vec2).init(allocator);
+        var list = std.array_list.Managed(Vec2).init(allocator);
         for (map.tiles, 0..) |t, i| {
             if (t != '#') continue;
             const x0: i32 = @intCast(i % map.stride);
@@ -80,7 +80,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) ![2][]const u8 {
     const best = ans: {
         var best_visibility: usize = 0;
         for (asteroids, 0..) |a, i| {
-            var dirs = std.ArrayList(Vec2).init(gpa);
+            var dirs = std.array_list.Managed(Vec2).init(gpa);
             defer dirs.deinit();
             for (asteroids, 0..) |o, j| {
                 if (i == j) continue;

@@ -28,7 +28,9 @@ fn sum(grid: *const Map, p: Vec2) u48 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
@@ -94,4 +96,5 @@ pub fn main() anyerror!void {
     trace("map=\n{}\n", .{grid.printToBuf(p, null, &buf)});
 
     try stdout.print("ans={}, dist={}, ans2={}\n\n", .{ ans1, abs(ans1.?.x) + abs(ans1.?.y), ans2 });
+    try stdout.flush();
 }

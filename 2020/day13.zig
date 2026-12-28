@@ -36,15 +36,17 @@ fn coincidence(period1: BigInt, offset1: BigInt, period2: BigInt, offset2: BigIn
     return a;
 }
 
-pub fn run(_: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    const time = 1000511;
-    const input_text = "29,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,37,x,x,x,x,x,409,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,17,13,19,x,x,x,23,x,x,x,x,x,x,x,353,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,x,41";
-    //const input_text = "1789,37,47,1889";
+pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
+    // ligne 1 = timestamp, ligne 2 = liste des bus (x = hors service).
+    var lines = std.mem.tokenizeAny(u8, input_text, "\n\r");
+    const time = try std.fmt.parseInt(u32, lines.next() orelse return error.UnsupportedInput, 10);
+    const bus_str = lines.next() orelse return error.UnsupportedInput;
+
     const Bus = struct { period: u32, gap: u32 };
     var mem_buses: [50]Bus = undefined;
     const buses: []const Bus = blk: {
         var nb: usize = 0;
-        var it = std.mem.tokenize(u8, input_text, ",\n\r");
+        var it = std.mem.tokenizeAny(u8, bus_str, ",\n\r");
         var i: u32 = 0;
         while (it.next()) |field| : (i += 1) {
             const b = std.fmt.parseInt(u32, field, 10) catch continue;
@@ -84,4 +86,15 @@ pub fn run(_: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 }
 
-pub const main = tools.defaultMain("2020/input_day12.txt", run);
+test "day13 AoC example" {
+    const res = try run(
+        \\939
+        \\7,13,x,x,59,x,31,19
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("295", res[0]);
+    try std.testing.expectEqualStrings("1068781", res[1]);
+}
+
+pub const main = tools.defaultMain("2020/input_day13.txt", run);

@@ -30,7 +30,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var mem: [512]u32 = undefined;
     var len: usize = 0;
     {
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |tok| {
             mem[len] = try std.fmt.parseInt(u32, tok, 10);
             len += 1;

@@ -29,7 +29,7 @@ fn sum2(mem: []const u8, node_idx: usize) struct { sum: usize, size: usize } {
     var idx = node_idx + 2;
     var sum: usize = 0;
     if (child_count > 0) {
-        var child_sums = [_]usize{0} ** 12;
+        var child_sums: [12]usize = @splat(0);
 
         var child_index: usize = 0;
         while (child_index < child_count) : (child_index += 1) {
@@ -51,11 +51,11 @@ fn sum2(mem: []const u8, node_idx: usize) struct { sum: usize, size: usize } {
 }
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var mem = std.ArrayList(u8).init(allocator);
+    var mem = std.array_list.Managed(u8).init(allocator);
     defer mem.deinit();
 
     {
-        var it = std.mem.tokenize(u8, input, " \t\n\r");
+        var it = std.mem.tokenizeAny(u8, input, " \t\n\r");
         while (it.next()) |val| {
             try mem.append(try std.fmt.parseInt(u8, val, 0));
         }

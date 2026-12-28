@@ -55,10 +55,10 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const bricks = input: {
-        var brcks = std.ArrayList(BBox).init(arena);
+        var brcks = std.array_list.Managed(BBox).init(arena);
         defer brcks.deinit();
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("{},{},{}~{},{},{}", line)) |vals| {
                 try brcks.append(.{
@@ -71,7 +71,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     const Relation = struct {
-        supports: std.ArrayList(u16),
+        supports: std.array_list.Managed(u16),
         supported_by: []const u16,
     };
     const bricks_graph: []const Relation = grph: {
@@ -80,7 +80,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         //defer arena.free(graph);
         for (graph) |*g| {
             g.* = .{
-                .supports = std.ArrayList(u16).init(arena),
+                .supports = std.array_list.Managed(u16).init(arena),
                 .supported_by = &[0]u16{},
             };
         }
@@ -99,7 +99,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             fill(pile, @intCast(brck_idx), BBox{ .min = b.min - Vec3{ 0, 0, fall }, .max = b.max - Vec3{ 0, 0, fall } });
 
             const supported_by = sup: {
-                var list = std.ArrayList(u16).init(arena);
+                var list = std.array_list.Managed(u16).init(arena);
                 defer list.deinit();
                 var pp = b.min - Vec3{ 0, 0, fall + 1 };
                 while (pp[1] <= b.max[1]) : (pp += Vec3{ 0, 1, 0 }) {
@@ -160,7 +160,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     const ans2 = ans: {
-        var falling = std.ArrayList(u16).init(allocator);
+        var falling = std.array_list.Managed(u16).init(allocator);
         defer falling.deinit();
 
         var sum: u64 = 0;
@@ -183,7 +183,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
 
             var count: u32 = 0;
-            while (falling.popOrNull()) |b| {
+            while (falling.pop()) |b| {
                 for (tmp[b - 1].supported_by) |i| {
                     swapRemove(&tmp[i - 1].supports, b);
                 }

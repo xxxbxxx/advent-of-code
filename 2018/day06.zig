@@ -37,7 +37,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     {
         var tag: u8 = 2;
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("{}, {}", line) orelse unreachable;
             const pos = Vec2{ .x = @as(i32, @intCast(fields[0].imm)), .y = @as(i32, @intCast(fields[1].imm)) };
@@ -76,7 +76,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                     }
                 }
 
-                if (tag != 0 and tn.t.dist > d or (tn.t.dist == d and tn.t.tag != tag) or tn.t.tag == 0) {
+                if ((tag != 0 and tn.t.dist > d) or (tn.t.dist == d and tn.t.tag != tag) or tn.t.tag == 0) {
                     tn.t.tag = tag;
                     tn.t.dist = d;
                     changed = true;
@@ -92,7 +92,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     //defer arena.deinit();
     const ans1 = ans: {
         // bon je pense que tout ce qui est sur le bord exterieur va se propager à l'infini (en ligne droite ça sera toujours plus court)
-        var infiniteTags = [_]bool{false} ** 100;
+        var infiniteTags: [100]bool = @splat(false);
         {
             var x = map.bbox.min.x;
             while (x <= map.bbox.max.x) : (x += 1) {
@@ -106,7 +106,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
         }
 
-        var counts = [_]u32{0} ** 100;
+        var counts: [100]u32 = @splat(0);
         var bestCount: u32 = 0;
         var bestTag: u8 = 0;
         var it = map.iter(null);

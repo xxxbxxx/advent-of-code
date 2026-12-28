@@ -132,8 +132,12 @@ pub fn main() anyerror!void {
 
     const active_spells = [5]i32{ 0, 0, 0, 0, 0 };
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("ans = {}\n", playfight_bfs(boss, player, active_spells, 1));
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

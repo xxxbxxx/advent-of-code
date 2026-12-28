@@ -9,13 +9,16 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day16.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day16.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Move = union(enum) {
@@ -32,7 +35,7 @@ pub fn main() anyerror!void {
     var dance0: [10000]Move = undefined;
     const dance = blk: {
         var len: usize = 0;
-        var it = std.mem.tokenize(u8, text, ", \n\r");
+        var it = std.mem.tokenizeAny(u8, text, ", \n\r");
         while (it.next()) |move| {
             if (tools.match_pattern("s{}", move)) |vals| {
                 const a = @as(u4, @intCast(vals[0].imm));
@@ -154,4 +157,5 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("order={}\n", .{dancers});
+    try stdout.flush();
 }

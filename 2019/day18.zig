@@ -20,8 +20,8 @@ const MapNode = struct {
     list: []PoiDist,
 };
 fn compute_dists_list(map: *const Map, from: u8, buf: []PoiDist) []PoiDist {
-    var dmap = [1]u16{65535} ** (Map.stride * Map.stride);
-    var poi_dist = [1]u32{65535} ** (('z' - 'a' + 1) + ('Z' - 'A' + 1));
+    var dmap: [Map.stride * Map.stride]u16 = @splat(65535);
+    var poi_dist: [(('z' - 'a' + 1) + ('Z' - 'A' + 1))]u32 = @splat(65535);
 
     var changed = true;
     while (changed) {
@@ -122,7 +122,7 @@ fn recurse_updatedists(from: u7, keys: []const u1, graph: []const MapNode, steps
 }
 
 fn enumerate_capturables(from: u7, keys: []const u1, graph: []const MapNode, pool: []PoiDist) []PoiDist {
-    var dists = [1]u16{65535} ** 127;
+    var dists: [127]u16 = @splat(65535);
     dists[from] = 0;
     recurse_updatedists(from, keys, graph, 0, &dists);
 
@@ -143,7 +143,7 @@ fn enumerate_capturables(from: u7, keys: []const u1, graph: []const MapNode, poo
 }
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var all_keys = [1]u1{0} ** 26;
+    var all_keys: [26]u1 = @splat(0);
     var map = Map{ .default_tile = 0 };
     {
         var map_cursor = Vec2{ .x = 0, .y = 0 };
@@ -171,7 +171,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
     const init_state1 = State1{
         .cur = '@',
-        .keys = [1]u1{0} ** 26,
+        .keys = @splat(0),
     };
 
     const State2 = struct {
@@ -180,7 +180,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
     const init_state2 = State2{
         .cur = [4]u7{ '1', '2', '3', '4' },
-        .keys = [1]u1{0} ** 26,
+        .keys = @splat(0),
     };
 
     var answers: [3]u32 = undefined;
@@ -209,7 +209,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
         // compute the simplified distance graph to explore:
         var pooldists: [1000]PoiDist = undefined;
-        var graph: [256]MapNode = [1]MapNode{.{ .poi = 0, .list = &[0]PoiDist{} }} ** 256;
+        var graph: [256]MapNode = @splat(.{ .poi = 0, .list = &[0]PoiDist{} });
         {
             const startpoints = "@1234";
             const keys = "abcdefghijklmnopqrstuvwxyz";

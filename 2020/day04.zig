@@ -18,7 +18,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     // === part 1 ==============
     const ans1 = ans: {
         var valid_entries: u32 = 0;
-        var it = std.mem.split(u8, input, "\n\n");
+        var it = std.mem.splitSequence(u8, input, "\n\n");
         while (it.next()) |entry| {
             const is_valid = inline for (required_field_names) |field| {
                 if (std.mem.indexOf(u8, entry, field ++ ":") == null)
@@ -33,10 +33,10 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     // === part 2 ==============
     const ans2 = ans: {
         var valid_entries: u32 = 0;
-        var it1 = std.mem.split(u8, input, "\n\n");
+        var it1 = std.mem.splitSequence(u8, input, "\n\n");
         next_entry: while (it1.next()) |entry| {
             var fields_count: u32 = 0;
-            var it2 = std.mem.tokenize(u8, entry, " \n\t");
+            var it2 = std.mem.tokenizeAny(u8, entry, " \n\t");
             next_kvpair: while (it2.next()) |kv| {
                 if (kv.len < 5 or kv[3] != ':')
                     continue :next_entry;
@@ -98,7 +98,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                     },
                 }
 
-                if (fields_count == std.meta.fields(required_fields).len)
+                if (fields_count == std.meta.fieldNames(required_fields).len)
                     valid_entries += 1;
             }
         }
@@ -109,6 +109,28 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\ecl:gry pid:860033327 eyr:2020 hcl:#fffffd
+        \\byr:1937 iyr:2017 cid:147 hgt:183cm
+        \\
+        \\iyr:2013 ecl:amb cid:350 eyr:2023 pid:028048884
+        \\hcl:#cfa07d byr:1929
+        \\
+        \\hcl:#ae17e1 iyr:2013
+        \\eyr:2024
+        \\ecl:brn pid:760753108 byr:1931
+        \\hgt:179cm
+        \\
+        \\hcl:#cfa07d eyr:2025 pid:166559648
+        \\iyr:2011 ecl:brn hgt:59in
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("2", res[0]);
+    try std.testing.expectEqualStrings("2", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day04.txt", run);

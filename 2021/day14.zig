@@ -17,7 +17,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     const table_base = '@' * 256;
     const table_count = (('Z' + 1) - '@') * 256; //  @,A,..,Z
 
-    var it = std.mem.tokenize(u8, input, "\n");
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
     const template = it.next().?;
 
     var rules_table: [table_count]u8 = undefined;
@@ -69,7 +69,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         }
 
         const final = bufs[gen % 2][0..state[gen % 2]];
-        var quantities = [1]u32{0} ** 128;
+        var quantities: [128]u32 = @splat(0);
         for (final) |c| quantities[c] += 1;
         var min: u32 = 0xFFFFFFFF;
         var max: u32 = 0;
@@ -91,7 +91,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             var p: [26 * 27]u16 = undefined;
             for ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0..) |letter1, i| {
                 for ("ABCDEFGHIJKLMNOPQRSTUVWXYZ@", 0..) |letter2, j| {
-                    p[i * 27 + j] = @as(u16, letter2) << 8 | letter1;
+                    p[i * 27 + j] = (@as(u16, letter2) << 8) | letter1;
                 }
             }
             break :blk p;
@@ -103,8 +103,8 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             if (insert != 0) {
                 const letter1 = @as(u8, @intCast(pair & 0xFF));
                 const letter2 = @as(u8, @intCast((pair >> 8) & 0xFF));
-                rules_as_pairs[pair - table_base][0] = @as(u16, insert) << 8 | letter1;
-                rules_as_pairs[pair - table_base][1] = @as(u16, letter2) << 8 | insert;
+                rules_as_pairs[pair - table_base][0] = (@as(u16, insert) << 8) | letter1;
+                rules_as_pairs[pair - table_base][1] = (@as(u16, letter2) << 8) | insert;
             } else {
                 rules_as_pairs[pair - table_base][0] = pair;
                 rules_as_pairs[pair - table_base][1] = 0;
@@ -115,7 +115,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         @memset(&pairs_count, 0);
         var i: u32 = 0;
         while (i < template.len) : (i += 1) {
-            const pair = if (i < template.len - 1) @as(*align(1) const u16, @ptrCast(&template[i])).* else (@as(u16, '@') << 8 | template[i]);
+            const pair = if (i < template.len - 1) @as(*align(1) const u16, @ptrCast(&template[i])).* else ((@as(u16, '@') << 8) | template[i]);
             pairs_count[pair - table_base] += 1;
         }
 
@@ -132,7 +132,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         }
 
         {
-            var quantities = [1]u64{0} ** 128;
+            var quantities: [128]u64 = @splat(0);
             for (all_pairs) |pair| {
                 const letter1 = @as(u8, @intCast(pair & 0xFF));
                 quantities[letter1] += pairs_count[pair - table_base];

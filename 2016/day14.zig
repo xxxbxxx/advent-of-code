@@ -8,7 +8,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -16,7 +18,7 @@ pub fn main() anyerror!void {
 
     const md5 = std.crypto.Md5.init();
 
-    var pending = std.ArrayList(struct {
+    var pending = std.array_list.Managed(struct {
         letter: u8,
         index: usize,
     }).init(allocator);
@@ -60,6 +62,7 @@ pub fn main() anyerror!void {
                         answers[found] = it.index;
                         found += 1;
                         try stdout.print("found key at i='{}' (pair at {}, repeated char='{c}')\n", .{ it.index, i, c });
+                        try stdout.flush();
                         it.letter = 0; // used!
                     }
                 }
@@ -93,4 +96,5 @@ pub fn main() anyerror!void {
 
     std.mem.sort(usize, answers[0..found], std.sort.asc(usize));
     try stdout.print("key 64 at i='{}'\n", .{answers[63]});
+    try stdout.flush();
 }

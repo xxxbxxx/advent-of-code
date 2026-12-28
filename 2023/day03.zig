@@ -17,11 +17,6 @@ fn cat(t: u8) enum { empty, digit, symbol, gear } {
 }
 
 pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var arena_alloc = std.heap.ArenaAllocator.init(allocator);
-    defer arena_alloc.deinit();
-    const arena = arena_alloc.allocator();
-    _ = arena;
-
     var map = Map{ .default_tile = '.' };
     map.initFromText(text);
 

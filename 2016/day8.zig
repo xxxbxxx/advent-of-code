@@ -13,7 +13,7 @@ fn matches(line: []const u8, pattern: []const u8, sep: []const u8) ?[2]u32 {
     if (!std.mem.eql(u8, line[0..pattern.len], pattern))
         return null;
 
-    var it = std.mem.tokenize(u8, line[pattern.len..], sep);
+    var it = std.mem.tokenizeAny(u8, line[pattern.len..], sep);
     const v1 = it.next().?;
     const v2 = it.next().?;
 
@@ -24,23 +24,26 @@ fn matches(line: []const u8, pattern: []const u8, sep: []const u8) ?[2]u32 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day8.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day8.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const width = 50;
     const height = 6;
     const stride = width + 1;
-    var screen = ([1]u8{' '} ** width ++ [1]u8{'\n'}) ** height;
+    var screen: [height][width]u8 = @splat(@as([width - 1]u8, @splat(' ')) ++ .{'\n'});
     trace("screen=\n{}\n", .{screen});
 
     {
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         while (it.next()) |line_full| {
             const line = std.mem.trim(u8, line_full, " \n\r\t");
             if (line.len == 0)
@@ -88,4 +91,5 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("answer='{}'\n", .{count});
+    try stdout.flush();
 }

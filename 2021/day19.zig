@@ -33,15 +33,15 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         translation: Vec3 = undefined,
     };
     const scans = blk: {
-        var scans = std.ArrayList(Scan).init(arena);
-        var points: std.ArrayList(Vec3) = undefined;
-        var it = std.mem.tokenize(u8, input, "\n");
+        var scans = std.array_list.Managed(Scan).init(arena);
+        var points: std.array_list.Managed(Vec3) = undefined;
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             if (tools.match_pattern("--- scanner {} ---", line)) |val| {
                 if (val[0].imm != 0)
                     try scans.append(Scan{ .points = points.items });
                 assert(scans.items.len == val[0].imm);
-                points = std.ArrayList(Vec3).init(arena);
+                points = std.array_list.Managed(Vec3).init(arena);
             } else if (tools.match_pattern("{},{},{}", line)) |val| {
                 const v = Vec3{
                     @as(i32, @intCast(val[0].imm)),
@@ -56,7 +56,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         try scans.append(Scan{ .points = points.items });
 
         for (scans.items) |*scan| {
-            var dists = std.ArrayList(DistIdx).init(arena);
+            var dists = std.array_list.Managed(DistIdx).init(arena);
             for (scan.points, 0..) |p0, idx0| {
                 for (scan.points[idx0 + 1 ..], 0..) |p1, offset| {
                     const d = norm1(p1 - p0);
@@ -77,11 +77,11 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         refscan.translation = Vec3{ 0, 0, 0 };
         refscan.positionned = true;
 
-        var point_set = std.AutoArrayHashMap(Vec3, void).init(gpa);
-        defer point_set.deinit();
-        try point_set.ensureUnusedCapacity(refscan.points.len * scans.len);
+        var point_set: std.array_hash_map.Auto(Vec3, void) = .empty;
+        defer point_set.deinit(gpa);
+        try point_set.ensureUnusedCapacity(gpa, refscan.points.len * scans.len);
         for (refscan.points) |p| {
-            try point_set.put(p, {});
+            try point_set.put(gpa, p, {});
         }
 
         var nb_positionned_scans: u32 = 1;
@@ -179,7 +179,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
                     scan.translation = match.t;
                     scan.positionned = true;
                     for (scan.points) |orig| {
-                        try point_set.put(mul(match.r, orig) + match.t, {});
+                        try point_set.put(gpa, mul(match.r, orig) + match.t, {});
                     }
 
                     nb_positionned_scans += 1;

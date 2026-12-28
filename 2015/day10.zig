@@ -48,8 +48,12 @@ pub fn main() anyerror!void {
         cur = next;
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("len {}\n", cur.len);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

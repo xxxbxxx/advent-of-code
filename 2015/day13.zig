@@ -61,15 +61,16 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day13.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day13.txt", allocator, .limited(1024 * 1024));
 
     const maxpeople = 10;
     var people: [maxpeople][]const u8 = undefined;
     var popu: u32 = 0;
-    var links: [maxpeople * maxpeople]?i32 = [1]?i32{null} ** (maxpeople * maxpeople);
+    var links: [maxpeople * maxpeople]?i32 = @splat(null);
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     while (it.next()) |line| {
         const inter = parse_line(line);
         //trace("{}\n", inter);
@@ -127,8 +128,12 @@ pub fn main() anyerror!void {
         if (total > best_total)
             best_total = total;
     }
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("pass = {}\n", best_total);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

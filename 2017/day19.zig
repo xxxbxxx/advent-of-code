@@ -13,20 +13,23 @@ fn add(p: usize, d: isize) usize {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day19.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day19.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var stride: usize = 0;
     var height: usize = 0;
     var width: usize = 0;
     {
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line| {
             if (width == 0) {
                 width = line.len;
@@ -94,4 +97,5 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("letters={}, steps={}\n", .{ letters[0..len], steps });
+    try stdout.flush();
 }

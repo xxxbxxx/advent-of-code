@@ -9,7 +9,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
@@ -20,7 +22,7 @@ pub fn main() anyerror!void {
 
     const steps = 370;
 
-    var circular_buffer = std.ArrayList(u32).init(allocator);
+    var circular_buffer = std.array_list.Managed(u32).init(allocator);
     try circular_buffer.append(0);
 
     var round: u32 = 1;
@@ -35,9 +37,11 @@ pub fn main() anyerror!void {
         }
     }
     try stdout.print("buffer: len={}, elem={}\n", .{ circular_buffer.len, circular_buffer.items[cursor + 1] });
+    try stdout.flush();
 
     const zero_idx = std.mem.indexOfScalar(u32, circular_buffer.toSliceConst(), 0) orelse unreachable;
     try stdout.print("&zero={}, zero.next={}\n", .{ zero_idx, circular_buffer.items[zero_idx + 1] });
+    try stdout.flush();
 
     var b1 = circular_buffer.items[1];
     while (round < 50000000) : (round += 1) {
@@ -46,4 +50,5 @@ pub fn main() anyerror!void {
             b1 = round;
     }
     try stdout.print("buf[1]={}\n", .{b1});
+    try stdout.flush();
 }

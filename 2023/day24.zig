@@ -42,13 +42,13 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const stones, const offset = input: {
-        var list = std.ArrayList(Hailstone).init(arena);
+        var list = std.array_list.Managed(Hailstone).init(arena);
         defer list.deinit();
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("{}, {}, {} @ {}, {}, {}", line)) |vals| {
-                if (@typeInfo(T) == .Float) {
+                if (@typeInfo(T) == .float) {
                     try list.append(.{
                         .p = Vec3{ @floatFromInt(vals[0].imm), @floatFromInt(vals[1].imm), @floatFromInt(vals[2].imm) },
                         .v = Vec3{ @floatFromInt(vals[3].imm), @floatFromInt(vals[4].imm), @floatFromInt(vals[5].imm) },

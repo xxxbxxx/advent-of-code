@@ -70,13 +70,16 @@ fn countones(map: anytype) usize {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day21.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day21.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var patterns2 = std.AutoHashMap([2 * 2]u1, [3 * 3]u1).init(allocator);
@@ -86,7 +89,7 @@ pub fn main() anyerror!void {
 
     {
         var rawpatterns: usize = 0;
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line| {
             if (tools.match_pattern("{} => {}", line)) |vals| {
                 rawpatterns += 1;
@@ -269,4 +272,5 @@ pub fn main() anyerror!void {
     const count = countones(maps[iter % 2][0 .. size * size]);
 
     try stdout.print("steps={}, count={}\n", .{ iter, count });
+    try stdout.flush();
 }

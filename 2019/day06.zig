@@ -9,13 +9,13 @@ const Planet = struct {
 const Hash = std.StringHashMap(Planet);
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var table = Hash.init(allocator);
-    defer table.deinit();
-    try table.ensureTotalCapacity(@as(u32, @intCast(input.len)) / 7);
-    _ = try table.put("COM", Planet{ .parent = "" });
+    var table: Hash = .empty;
+    defer table.deinit(allocator);
+    try table.ensureTotalCapacity(allocator, @as(u32, @intCast(input.len)) / 7);
+    _ = try table.put(allocator, "COM", Planet{ .parent = "" });
 
     {
-        var it = std.mem.split(u8, input, "\n");
+        var it = std.mem.splitScalar(u8, input, '\n');
         while (it.next()) |line| {
             const l = std.mem.trim(u8, line, &std.ascii.whitespace);
             if (l.len == 0) continue;
@@ -27,7 +27,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 if (entry) |_| {
                     return error.UnsupportedInput; // duplicate entry..
                 }
-                _ = try table.put(cur, Planet{ .parent = parent });
+                _ = try table.put(allocator, cur, Planet{ .parent = parent });
             } else {
                 std.debug.print("while reading '{s}'\n", .{line});
                 return error.UnsupportedInput;
@@ -48,7 +48,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         break :sol total;
     };
 
-    const PlanetList = std.ArrayList([]const u8);
+    const PlanetList = std.array_list.Managed([]const u8);
     var santaToCOM = PlanetList.init(allocator);
     defer santaToCOM.deinit();
     try santaToCOM.ensureTotalCapacity(table.count());
@@ -88,7 +88,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     return [_][]const u8{
-        try std.fmt.allocPrint(allocator, "{?}", .{solution1}),
+        try std.fmt.allocPrint(allocator, "{d}", .{solution1}),
         try std.fmt.allocPrint(allocator, "{?}", .{solution2}),
     };
 }

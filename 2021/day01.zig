@@ -9,7 +9,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     defer allocator.free(list);
     var len: usize = 0;
     {
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |line| {
             const val = try std.fmt.parseInt(i32, line, 10);
             list[len] = val;

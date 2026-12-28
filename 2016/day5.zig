@@ -8,7 +8,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -21,7 +23,7 @@ pub fn main() anyerror!void {
     var buf: [100]u8 = undefined;
     var hash: [std.crypto.Md5.digest_length]u8 = undefined;
 
-    var answer_text: [8]u8 = [1]u8{'_'} ** 8;
+    var answer_text: [8]u8 = @splat('_');
     var answer_cursor: u32 = 0;
     var i: u64 = 1;
     while (true) : (i += 1) {
@@ -50,6 +52,7 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("answer='{}'\n", .{&answer_text});
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

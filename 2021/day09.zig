@@ -34,7 +34,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     var map = Map{ .default_tile = 0 };
 
     {
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         var y: u32 = 0;
         while (it.next()) |line| : (y += 1) {
             for (line, 0..) |c, x| {

@@ -57,17 +57,17 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     const arena = arena_alloc.allocator();
 
     const maze: Maze = blk: {
-        var room_names = std.StringArrayHashMap(void).init(arena);
+        var room_names: std.array_hash_map.String(void) = .empty;
         var rooms = try arena.alloc(Room, 32);
         @memset(rooms, Room{});
         var start: ?u8 = null;
         var end: ?u8 = null;
 
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             if (tools.match_pattern("{}-{}", line)) |val| {
-                const entrya = try room_names.getOrPut(val[0].lit);
-                const entryb = try room_names.getOrPut(val[1].lit);
+                const entrya = try room_names.getOrPut(arena, val[0].lit);
+                const entryb = try room_names.getOrPut(arena, val[1].lit);
                 const ia = @as(u8, @intCast(entrya.index));
                 const ib = @as(u8, @intCast(entryb.index));
 

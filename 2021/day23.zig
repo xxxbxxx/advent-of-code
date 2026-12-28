@@ -40,7 +40,7 @@ const target_zone = [4][4]Position{
 const move_energy_cost = [4]u32{ 1, 10, 100, 1000 };
 
 const paths_matrix = blk: {
-    @setEvalBranchQuota(80000);
+    @setEvalBranchQuota(500000);
     var paths: [all_positions_2.len][all_positions_2.len][]const Position = undefined;
     for (all_positions_2, 0..) |from, i| {
         assert(from == i + 'a');
@@ -206,7 +206,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         var state = State_1{ .amphipods = undefined };
         var pop = [4]u2{ 0, 0, 0, 0 };
 
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         if (tools.match_pattern("#############", it.next().?) == null) return error.UnsupportedInput;
         if (tools.match_pattern("#...........#", it.next().?) == null) return error.UnsupportedInput;
         if (tools.match_pattern("###{}#{}#{}#{}###", it.next().?)) |val| {
@@ -237,6 +237,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         break :blk state;
     };
 
+    trace("init1= {}\n", .{initial_state_1});
     const ans1 = try searchLowestEnergySolution(gpa, State_1, initial_state_1, &all_positions_1);
 
     const State_2 = State(4);
@@ -263,9 +264,8 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
 
         break :blk state;
     };
-    trace("init1= {}\n", .{initial_state_1});
-    trace("init2= {}\n", .{initial_state_2});
 
+    trace("init2= {}\n", .{initial_state_2});
     const ans2 = try searchLowestEnergySolution(gpa, State_2, initial_state_2, &all_positions_2);
 
     return [_][]const u8{

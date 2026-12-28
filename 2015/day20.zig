@@ -52,8 +52,12 @@ pub fn main() anyerror!void {
             }
         }
         best = if (low_v < 36000000) hi else low;
-        const out = std.io.getStdOut().writer();
+        var stdout_buffer: [1024]u8 = undefined;
+        var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+        const out = &stdout_writer.interface;
+
         try out.print("ans = {}\n", best);
+        try out.flush();
     }
 
     //    return error.SolutionNotFound;

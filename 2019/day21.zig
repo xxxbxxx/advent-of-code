@@ -14,7 +14,7 @@ const Computer = tools.IntCode_Computer;
 pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -22,7 +22,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -32,7 +32,9 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
 
     if (with_dissassemble)
         Computer.disassemble(boot_image);
-    //const stdout = std.io.getStdOut().writer();
+    //           var stdout_buffer: [1024]u8 = undefined;
+    //var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    //const stdout = &stdout_writer.interface;
 
     var cpu = Computer{
         .name = "Springdroid",
@@ -56,7 +58,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
 
         cpu.boot(boot_image);
         trace("starting {}\n", .{cpu.name});
-        _ = async cpu.run();
+        cpu.run();
 
         var i_input: usize = 0;
 
@@ -76,7 +78,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                 }
             }
             trace("resuming {}\n", .{cpu.name});
-            resume cpu.io_runframe;
+            cpu.run();
         }
         unreachable;
     };
@@ -119,7 +121,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
 
         cpu.boot(boot_image);
         trace("starting {}\n", .{cpu.name});
-        _ = async cpu.run();
+        cpu.run();
 
         var i_input: usize = 0;
 
@@ -139,7 +141,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                 }
             }
             trace("resuming {}\n", .{cpu.name});
-            resume cpu.io_runframe;
+            cpu.run();
         }
         unreachable;
     };

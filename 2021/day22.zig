@@ -38,21 +38,21 @@ fn boxListEqual(as: []const Box, bs: []const Box) bool {
 }
 
 fn countNbLit(allocator: std.mem.Allocator, min: Vec3, max: Vec3, sorted_list: []const Box) !u64 {
-    var sublist1 = std.ArrayList(Box).init(allocator);
+    var sublist1 = std.array_list.Managed(Box).init(allocator);
     defer sublist1.deinit();
-    var sublist2 = std.ArrayList(Box).init(allocator);
+    var sublist2 = std.array_list.Managed(Box).init(allocator);
     defer sublist2.deinit();
 
     var nb_lit_1: u64 = 0;
-    var cursublist1 = std.ArrayList(Box).init(allocator);
+    var cursublist1 = std.array_list.Managed(Box).init(allocator);
     defer cursublist1.deinit();
 
     var nb_lit_2: u64 = 0;
-    var cursublist2 = std.ArrayList(Box).init(allocator);
+    var cursublist2 = std.array_list.Managed(Box).init(allocator);
     defer cursublist2.deinit();
 
-    var stack = std.PriorityQueue(Box, void, Box.compareOrder).init(allocator, {});
-    defer stack.deinit();
+    var stack: std.PriorityQueue(Box, void, Box.compareOrder) = .empty;
+    defer stack.deinit(allocator);
 
     var nb_lit: u64 = 0;
 
@@ -83,21 +83,21 @@ fn countNbLit(allocator: std.mem.Allocator, min: Vec3, max: Vec3, sorted_list: [
 
                     //if (p[0] == 20 and p[1]==-10)
                     //    trace("boxes={any}\n", .{ sublist2.items });
-                    while (stack.removeOrNull()) |_| {}
+                    while (stack.pop()) |_| {}
 
                     nb_lit_2 = 0;
                     var idx: u32 = 0;
                     p[2] = min[2];
                     while (p[2] <= max[2]) : (p += Vec3{ 0, 0, 1 }) {
                         while (idx < sublist2.items.len and sublist2.items[idx].min[2] <= p[2]) : (idx += 1)
-                            try stack.add(sublist2.items[idx]);
+                            try stack.push(allocator, sublist2.items[idx]);
 
                         var it = stack.iterator();
                         var i: u32 = 0;
                         while (it.next()) |box| {
                             assert(@reduce(.And, p >= box.min));
                             if (p[2] > box.max[2]) {
-                                _ = stack.removeIndex(i);
+                                _ = stack.popIndex(i);
                                 it.reset();
                                 i = 0;
                             } else {
@@ -419,10 +419,10 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     //    defer arena_alloc.deinit();
     //    const arena = arena_alloc.allocator();
 
-    var list = std.ArrayList(Box).init(gpa);
+    var list = std.array_list.Managed(Box).init(gpa);
     defer list.deinit();
     {
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             if (tools.match_pattern("on x={}..{},y={}..{},z={}..{}", line)) |val| {
                 const min = Vec3{ @intCast(val[0].imm), @intCast(val[2].imm), @intCast(val[4].imm) };

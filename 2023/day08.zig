@@ -10,19 +10,19 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const instructions, const map, const start1, const goal1, const starts2, const goals2 = blk: {
-        var nodes = std.StringArrayHashMap([2][]const u8).init(arena);
-        defer nodes.deinit();
+        var nodes: std.array_hash_map.String([2][]const u8) = .empty;
+        defer nodes.deinit(arena);
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         const raw_insns = it.next().?;
         while (it.next()) |line| {
             const node = tools.match_pattern("{} = ({}, {})", line) orelse continue;
-            try nodes.put(node[0].lit, .{ node[1].lit, node[2].lit });
+            try nodes.put(arena, node[0].lit, .{ node[1].lit, node[2].lit });
         }
 
-        var start_list = std.ArrayList(u32).init(arena);
+        var start_list = std.array_list.Managed(u32).init(arena);
         defer start_list.deinit();
-        var goal_list = std.ArrayList(u32).init(arena);
+        var goal_list = std.array_list.Managed(u32).init(arena);
         defer goal_list.deinit();
 
         const node_list = try arena.alloc([2]u32, nodes.count());

@@ -8,13 +8,16 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day1.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day1.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     assert(text.len % 2 == 0);
@@ -26,6 +29,7 @@ pub fn main() anyerror!void {
             sum += n;
     }
     try stdout.print("sum= {}\n", .{sum});
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

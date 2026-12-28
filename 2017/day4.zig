@@ -9,13 +9,16 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day4.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day4.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var words = std.StringHashMap(void).init(allocator);
@@ -23,13 +26,13 @@ pub fn main() anyerror!void {
 
     const part1 = false;
     var count: u32 = 0;
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line0| {
         const line = std.mem.trim(u8, line0, " \n\t\r");
         const valid = valid: {
             if (line.len == 0) break :valid false;
             words.clear();
-            var it2 = std.mem.tokenize(u8, line, " \t");
+            var it2 = std.mem.tokenizeAny(u8, line, " \t");
             while (it2.next()) |field| {
                 if (part1) {
                     if (try words.put(field, {})) |_| {
@@ -54,6 +57,7 @@ pub fn main() anyerror!void {
         if (valid) count += 1;
     }
     try stdout.print("count={}\n", .{count});
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

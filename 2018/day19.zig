@@ -37,10 +37,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         ip: u32,
         prg: []Insn,
     } = param: {
-        var prg = std.ArrayList(Insn).init(arena.allocator());
+        var prg = std.array_list.Managed(Insn).init(arena.allocator());
         var ip: ?u32 = null;
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{} {} {} {}", line)) |fields| {
                 const op = try tools.nameToEnum(Opcode, fields[0].lit);

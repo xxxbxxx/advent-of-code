@@ -45,7 +45,7 @@ pub fn main() anyerror!void {
     defer allocator.free(text);
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(text, ",");
+        var it = std.mem.splitScalar(text, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -53,7 +53,7 @@ pub fn main() anyerror!void {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(text, ",");
+        var it = std.mem.splitScalar(text, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -72,7 +72,7 @@ pub fn main() anyerror!void {
 
     cpu.reboot(boot_image);
     trace("starting {s}\n", .{cpu.name});
-    _ = async cpu.run();
+    cpu.run();
 
     var map = Map{};
     for (map.map) |*m| {
@@ -96,7 +96,7 @@ pub fn main() anyerror!void {
         .trace = Trace{ .len = 0, .commands = undefined },
     });
 
-    var rooms = std.ArrayList(Room).init(allocator);
+    var rooms = std.array_list.Managed(Room).init(allocator);
     defer rooms.deinit();
     {
         const room0 = try rooms.addOne();
@@ -121,13 +121,13 @@ pub fn main() anyerror!void {
                 try stdout.writeByte(@intCast(cpu.io_port));
             }
             //trace("resuming {s}\n", .{cpu.name});
-            resume cpu.io_runframe;
+            cpu.run();
         }
     } else {
         while (bfs.pop()) |node| {
             cpu.reboot(boot_image);
             trace("starting {s}\n", .{cpu.name});
-            _ = async cpu.run();
+            cpu.run();
 
             // replay commands
             // trace("applying commands: {s}\n", .{node.trace.commands[0..node.trace.len]});
@@ -137,12 +137,12 @@ pub fn main() anyerror!void {
                     assert(!cpu.is_halted());
                     while (cpu.io_mode != .input) {
                         // drop output
-                        resume cpu.io_runframe;
+                        cpu.run();
                     }
 
                     cpu.io_port = input;
 
-                    resume cpu.io_runframe;
+                    cpu.run();
                 }
             }
 
@@ -160,7 +160,7 @@ pub fn main() anyerror!void {
                         desc[out] = @intCast(cpu.io_port);
                         out += 1;
                     }
-                    resume cpu.io_runframe;
+                    cpu.run();
                 }
 
                 // trace("parsing desc: {s}\n", .{desc[0..out]});
@@ -176,7 +176,7 @@ pub fn main() anyerror!void {
                     items,
                     done,
                 } = .title;
-                var it = std.mem.tokenize(desc[0..out], "\n");
+                var it = std.mem.tokenizeAny(desc[0..out], "\n");
                 while (it.next()) |line0| {
                     const line = std.mem.trim(u8, line0, " \n\r\t");
                     if (line.len == 0)

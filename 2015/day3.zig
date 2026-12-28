@@ -24,14 +24,15 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day3.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day3.txt", allocator, .limited(1024 * 1024));
 
     const grid_size = 20000;
     var grid = try allocator.alloc(bool, grid_size * grid_size);
     defer allocator.free(grid);
 
-    var pos = [1]Vec2{.{ .x = grid_size / 2, .y = grid_size / 2 }} ** 2;
+    var pos: [2]Vec2 = @splat(.{ .x = grid_size / 2, .y = grid_size / 2 });
     {
         const p = pos[0];
         grid[p.x + p.y * grid_size] = true;
@@ -55,8 +56,12 @@ pub fn main() anyerror!void {
         if (g)
             houses += 1;
     }
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("houess={} \n", houses);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

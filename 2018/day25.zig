@@ -19,8 +19,8 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const param: struct {
         points: []const Vec4,
     } = param: {
-        var points = std.ArrayList(Vec4).init(arena.allocator());
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var points = std.array_list.Managed(Vec4).init(arena.allocator());
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{},{},{},{}", line)) |fields| {
                 try points.append(Vec4{
@@ -38,7 +38,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         const Tag = u16;
         const cluster_tag = try allocator.alloc(Tag, param.points.len);
         defer allocator.free(cluster_tag);
-        var connected = std.ArrayList(Tag).init(arena.allocator());
+        var connected = std.array_list.Managed(Tag).init(arena.allocator());
         defer connected.deinit();
         var next_tag: Tag = 0;
         for (param.points, 0..) |p, i| {

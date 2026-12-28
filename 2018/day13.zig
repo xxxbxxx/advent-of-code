@@ -27,7 +27,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
 
         var nb_kart: usize = 0;
         var y: i32 = 0;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             for (line, 0..) |sq, i| {
                 const p = Vec2{ .x = @as(i32, @intCast(i)), .y = y };
@@ -101,7 +101,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                     },
                     else => unreachable,
                 }
-                // std.debug.print("{} {}  on '{c}'\n", .{ it.p, it.d, sq });
+                // std.debug.print("{} {}  on '{c}'\n', .{ it.p, it.d, sq });
             }
         }
     };
@@ -130,7 +130,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                     },
                     else => unreachable,
                 }
-                //std.debug.print("{} {}  on '{c}'\n", .{ it.p, it.d, sq });
+                //std.debug.print("{} {}  on '{c}'\n', .{ it.p, it.d, sq });
 
                 for (karts) |*other| {
                     if (other == it) continue;

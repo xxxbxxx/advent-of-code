@@ -9,7 +9,7 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 const Chemical = []const u8;
-const Chemicals = std.ArrayList(Chemical);
+const Chemicals = std.array_list.Managed(Chemical);
 const Reaction = struct {
     const Comp = struct {
         chemical: usize,
@@ -21,7 +21,7 @@ const Reaction = struct {
 
 fn parseChemical(segment: []const u8, chemicals: *Chemicals) !Reaction.Comp {
     var comp: Reaction.Comp = undefined;
-    var it = std.mem.tokenize(u8, segment, " ");
+    var it = std.mem.tokenizeAny(u8, segment, " ");
     if (it.next()) |q| {
         comp.quantity = try std.fmt.parseInt(u64, q, 10);
     }
@@ -54,7 +54,7 @@ fn parseline(line: []const u8, chemicals: *Chemicals, reactions: []?Reaction, al
 
     const reactives_count = blk: {
         var count: u32 = 0;
-        var it = std.mem.tokenize(u8, line[0..sep], "\n,");
+        var it = std.mem.tokenizeAny(u8, line[0..sep], "\n,");
         while (it.next()) |_| {
             count += 1;
         }
@@ -63,7 +63,7 @@ fn parseline(line: []const u8, chemicals: *Chemicals, reactions: []?Reaction, al
     reaction.reactives = try allocator.alloc(Reaction.Comp, reactives_count);
     {
         var i: u32 = 0;
-        var it = std.mem.tokenize(u8, line[0..sep], "\n,");
+        var it = std.mem.tokenizeAny(u8, line[0..sep], "\n,");
         while (it.next()) |segment| {
             reaction.reactives[i] = try parseChemical(segment, chemicals);
             i += 1;
@@ -83,13 +83,13 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     @memset(grid, 0);
 
     var chemicals = Chemicals.init(arena.allocator());
-    var reactions: [1000]?Reaction = [1]?Reaction{null} ** 1000;
+    var reactions: [1000]?Reaction = @splat(null);
 
     try chemicals.append("ORE");
     try chemicals.append("FUEL");
 
     {
-        var it = std.mem.split(u8, input, "\n");
+        var it = std.mem.splitScalar(u8, input, '\n');
         while (it.next()) |line_full| {
             const line = std.mem.trim(u8, line_full, " \n\r\t");
             if (line.len == 0)
@@ -137,7 +137,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const ore_for_one_fuel = part1: {
         const fuel = 1;
-        var todo = std.ArrayList(Reaction.Comp).init(allocator);
+        var todo = std.array_list.Managed(Reaction.Comp).init(allocator);
         defer todo.deinit();
         try todo.append(Reaction.Comp{ .chemical = 1, .quantity = fuel });
 
@@ -189,7 +189,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         var minfuel: u64 = maxore / ore_for_one_fuel;
         var maxfuel: u64 = 2 * minfuel;
         while (minfuel + 1 < maxfuel) {
-            var todo = std.ArrayList(Reaction.Comp).init(allocator);
+            var todo = std.array_list.Managed(Reaction.Comp).init(allocator);
             defer todo.deinit();
 
             const fuel = (maxfuel + minfuel) / 2;

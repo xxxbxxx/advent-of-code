@@ -3,16 +3,16 @@ const assert = std.debug.assert;
 const tools = @import("tools");
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
-    var pots = [_]u1{0} ** 1000;
+    var pots: [1000]u1 = @splat(0);
     const pot_offset = pots.len / 2;
     var pot_min: usize = 1000;
     var pot_max: usize = 0;
-    var rules = [_]u1{0} ** 32;
+    var rules: [32]u1 = @splat(0);
     const filled: u1 = 1;
     const empty: u1 = 0;
 
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         {
             const fields = tools.match_pattern("initial state: {}", it.next().?) orelse unreachable;
             const init = fields[0].lit;
@@ -39,8 +39,8 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     // part1
     const ans1 = ans: {
-        var prev = [_]u1{0} ** 1000;
-        var next = [_]u1{0} ** 1000;
+        var prev: [1000]u1 = @splat(0);
+        var next: [1000]u1 = @splat(0);
         @memcpy(&prev, &pots);
         var prev_min = pot_min;
         var prev_max = pot_max;
@@ -75,8 +75,8 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     // part2
     const ans2 = ans: {
-        var prev = [_]u1{0} ** 1000;
-        var next = [_]u1{0} ** 1000;
+        var prev: [1000]u1 = @splat(0);
+        var next: [1000]u1 = @splat(0);
         @memcpy(&prev, &pots);
         var prev_min = pot_min;
         var prev_max = pot_max;

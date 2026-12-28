@@ -8,6 +8,7 @@ const print = std.debug.print;
 pub const tracy = @import("tracy.zig");
 pub const RunError = tools_v1.RunError;
 pub const defaultMain = tools_v1.defaultMain;
+pub const defaultMain2 = tools_v1.defaultMain2;
 pub const BestFirstSearch = tools_v1.BestFirstSearch;
 pub const ModArith = tools_v1.ModArith;
 
@@ -175,7 +176,7 @@ pub fn Map(comptime TileType: type, comptime width: usize, comptime height: usiz
 
         pub fn initFromText(map: *Self, text: []const u8) void {
             var p: Vec2 = .{ 0, 0 };
-            var it = std.mem.tokenize(u8, text, "\n\r\t");
+            var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
             while (it.next()) |line| {
                 const trimmed = std.mem.trim(u8, line, " \t");
                 if (trimmed.len == 0) continue;
@@ -193,7 +194,15 @@ pub fn Map(comptime TileType: type, comptime width: usize, comptime height: usiz
             return null;
         }
 
-        pub fn printToBuf(map: *const Self, buf: []u8, comptime opt: struct { pos: ?Vec2 = null, clip: ?BBox = null, tileToCharFn: fn (m: Tile) u8 = defaultTileToChar }) []const u8 {
+        pub fn printToBuf(
+            map: *const Self,
+            buf: []u8,
+            opt: struct {
+                pos: ?Vec2 = null,
+                clip: ?BBox = null,
+                tileToCharFn: fn (m: Tile) u8 = defaultTileToChar,
+            },
+        ) []const u8 {
             var i: usize = 0;
             const b = if (opt.clip) |box|
                 BBox{
@@ -444,4 +453,8 @@ pub fn ppcm(_a: anytype, _b: anytype) @TypeOf(_a) {
     if (a * b == 0) return 0;
     const div = pgcd(a, b);
     return @intCast(@divExact(a * b, div));
+}
+
+test {
+    _ = @import("tools.zig");
 }

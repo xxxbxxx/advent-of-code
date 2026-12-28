@@ -106,7 +106,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const ans1 = ans: {
         var sum: usize = 0;
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             const res = compute(std.mem.trim(u8, line, " "), .left);
             // std.debug.print("{} = {}\n", .{ res, line });
@@ -119,7 +119,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const ans2 = ans: {
         var sum: usize = 0;
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             const res = compute(std.mem.trim(u8, line, " "), .add);
             // std.debug.print("{} = {}\n", .{ res, line });
@@ -133,6 +133,21 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\1 + 2 * 3 + 4 * 5 + 6
+        \\1 + (2 * 3) + (4 * (5 + 6))
+        \\2 * 3 + (4 * 5)
+        \\5 + (8 * 3 + 9 + 3 * 4 * 3)
+        \\5 * 9 * (7 * 3 * 3 + 9 * 3 + (8 + 6 * 4))
+        \\((2 + 4 * 9) * (6 + 9 * 8 + 6) + 6) + 2 + 4 * 2
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("26457", res[0]);
+    try std.testing.expectEqualStrings("694173", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day18.txt", run);

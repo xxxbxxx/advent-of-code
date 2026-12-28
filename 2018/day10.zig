@@ -7,11 +7,11 @@ const Vec2 = tools.Vec2;
 
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const Star = struct { p: Vec2, v: Vec2 };
-    var stars = std.ArrayList(Star).init(allocator);
+    var stars = std.array_list.Managed(Star).init(allocator);
     defer stars.deinit();
 
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("position=<{}, {}> velocity=<{}, {}>", line) orelse unreachable;
             try stars.append(Star{

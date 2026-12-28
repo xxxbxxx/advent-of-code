@@ -9,7 +9,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -129,6 +131,7 @@ pub fn main() anyerror!void {
 
         if (node.state.is_done()) {
             try stdout.print("go solution. steps={}, elevator={}, agenda={}, visisted={}\n", .{ node.steps, node.state.elevator, searcher.agenda.items.len, searcher.visited.count() });
+            try stdout.flush();
             if (node.steps < best) {
                 best = node.steps;
             }
@@ -183,5 +186,5 @@ pub fn main() anyerror!void {
         }
     }
 
-    //    try stdout.print("outputs[{}, {}, {}] = {}\n", .{ outputs[0], outputs[1], outputs[2], outputs[0] * outputs[1] * outputs[2] });
+    //    try stdout.print("outputs[{}, {}, {}] = {}\n", .{ outputs[0], outputs[1], outputs[2], outputs[0] * outputs[1] * outputs[2] }); try stdout.flush();
 }

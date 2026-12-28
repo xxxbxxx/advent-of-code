@@ -12,13 +12,16 @@ fn abs(x: i32) u32 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day1.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day1.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const V = struct {
@@ -32,11 +35,11 @@ pub fn main() anyerror!void {
         .{ .x = -1, .y = 0 },
     };
 
-    var map: [1000 * 1000]u1 = [1]u1{0} ** (1000 * 1000);
+    var map: [1000 * 1000]u1 = @splat(0);
     var p = V{ .x = 500, .y = 500 };
     var edir: u2 = 0;
 
-    var it = std.mem.tokenize(u8, text, " ,\n");
+    var it = std.mem.tokenizeAny(u8, text, " ,\n");
     blk: while (it.next()) |insn| {
         var d: i32 = std.fmt.parseInt(i32, insn[1..], 10) catch unreachable;
         switch (insn[0]) {
@@ -51,6 +54,7 @@ pub fn main() anyerror!void {
             p.y += dirs[edir].y;
             if (map[@as(usize, @intCast(p.x + 1000 * p.y))] != 0) {
                 try stdout.print("pos= {}  d= {}\n", .{ p, abs(p.x) + abs(p.y) });
+                try stdout.flush();
 
                 break :blk;
             }
@@ -60,6 +64,7 @@ pub fn main() anyerror!void {
     p.x -= 500;
     p.y -= 500;
     try stdout.print("pos= {}  d= {}\n", .{ p, abs(p.x) + abs(p.y) });
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

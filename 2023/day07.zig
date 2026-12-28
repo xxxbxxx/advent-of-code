@@ -10,10 +10,10 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const hands = blk: {
-        var list = std.ArrayList(Hand).init(arena);
+        var list = std.array_list.Managed(Hand).init(arena);
         defer list.deinit();
 
-        var it = std.mem.tokenize(u8, input, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
         while (it.next()) |line| {
             const hand = tools.match_pattern("{} {}", line) orelse continue;
             const bid: u32 = @intCast(hand[1].imm);
@@ -59,7 +59,7 @@ const Hand = struct {
 
     const Kind = enum(u8) { none, onepair, twopair, brelan, full, carre, five };
     fn kind(card_indexes: [5]u8) Kind {
-        var counts = [1]u8{0} ** 13;
+        var counts: [13]u8 = @splat(0);
         for (&card_indexes) |c| counts[c] += 1;
         std.mem.sortUnstable(u8, &counts, {}, std.sort.desc(u8));
         if (counts[0] == 5) return .five;
@@ -75,8 +75,8 @@ const Hand = struct {
         const rh_idxs = indexes(rhs.cards, "23456789TJQKA");
         const lht = kind(lh_idxs);
         const rht = kind(rh_idxs);
-        if (@intFromEnum(lht) < @intFromEnum(rht)) return true;
-        if (@intFromEnum(lht) > @intFromEnum(rht)) return false;
+        if (@backingInt(lht) < @backingInt(rht)) return true;
+        if (@backingInt(lht) > @backingInt(rht)) return false;
         for (&lh_idxs, &rh_idxs) |l, r| {
             if (l < r) return true;
             if (l > r) return false;
@@ -85,7 +85,7 @@ const Hand = struct {
     }
 
     fn kindWithJoker(card_indexes: [5]u8) Kind {
-        var counts = [1]u8{0} ** 13;
+        var counts: [13]u8 = @splat(0);
         for (&card_indexes) |c| counts[c] += 1;
         const jokers = counts[0];
         if (jokers >= 4) return .five;
@@ -112,8 +112,8 @@ const Hand = struct {
         const rh_idxs = indexes(rhs.cards, "J23456789TQKA");
         const lht = kindWithJoker(lh_idxs);
         const rht = kindWithJoker(rh_idxs);
-        if (@intFromEnum(lht) < @intFromEnum(rht)) return true;
-        if (@intFromEnum(lht) > @intFromEnum(rht)) return false;
+        if (@backingInt(lht) < @backingInt(rht)) return true;
+        if (@backingInt(lht) > @backingInt(rht)) return false;
         for (&lh_idxs, &rh_idxs) |l, r| {
             if (l < r) return true;
             if (l > r) return false;

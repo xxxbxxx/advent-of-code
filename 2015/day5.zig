@@ -61,19 +61,24 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day5.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day5.txt", allocator, .limited(1024 * 1024));
 
     var nb_nice: u32 = 0;
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line| {
         const trimmed = std.mem.trim(u8, line, " \n\r\t");
         if (is_nice2(trimmed))
             nb_nice += 1;
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("nices={} \n", nb_nice);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

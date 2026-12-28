@@ -10,15 +10,16 @@ const Hash = std.StringHashMap(Planet);
 pub fn main() anyerror!void {
     const allocator = &std.heap.ArenaAllocator.init(std.heap.page_allocator).allocator;
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "problem6.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "problem6.txt", allocator, .limited(1024 * 1024));
 
     var table = Hash.init(allocator);
     defer table.deinit();
     _ = try table.put("COM", Planet{ .parent = "" });
 
     {
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line| {
             const l = std.fmt.trim(line);
             if (l.len == 0) continue;
@@ -62,8 +63,12 @@ pub fn main() anyerror!void {
         while (it.next()) |planet| {
             total += planet.value.childs;
         }
-        const out = std.io.getStdOut().writer();
+        var stdout_buffer: [1024]u8 = undefined;
+        var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+        const out = &stdout_writer.interface;
+
         try out.print("{}\n", .{total});
+        try out.flush();
     }
     //    return error.SolutionNotFound;
 }

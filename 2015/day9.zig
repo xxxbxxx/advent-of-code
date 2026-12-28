@@ -29,16 +29,17 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day9.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day9.txt", allocator, .limited(1024 * 1024));
 
     const maxcities = 10;
     var cities: [maxcities][]const u8 = undefined;
     var nb_cities: u32 = 0;
-    var links: [maxcities * maxcities]?u32 = [1]?u32{null} ** (maxcities * maxcities);
+    var links: [maxcities * maxcities]?u32 = @splat(null);
     var totdist: u32 = 0;
 
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line_full| {
         const line = std.mem.trim(u8, line_full, " \n\r\t");
         if (line.len < 2)
@@ -103,8 +104,12 @@ pub fn main() anyerror!void {
         }
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("min {}, max {}, tot {} (for {} permutations)\n", mindist, maxdist, totdist, permuts);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

@@ -12,10 +12,10 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         tomorrowGuardId: ?u32,
         state: [60]bool,
     };
-    var shifts = [1]?Shift{null} ** (31 * 12);
+    var shifts: [31 * 12]?Shift = @splat(null);
     var largestGuardId: ?u32 = null;
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             var time: []const u8 = undefined;
             var awake: bool = undefined;
@@ -43,7 +43,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             // std.debug.print("shift: guard={}  day={}-{} mn={}\n", .{ guardId.?, month, day, minutes });
 
             if (shifts[month * 31 + day] == null) { // new day?
-                shifts[month * 31 + day] = Shift{ .guardId = null, .state = [_]bool{true} ** 60, .tomorrowGuardId = null };
+                shifts[month * 31 + day] = Shift{ .guardId = null, .state = @splat(true), .tomorrowGuardId = null };
             }
             const shift = &shifts[month * 31 + day].?;
 
@@ -112,7 +112,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         };
 
         const minuteMostAsleep = mostasleep: {
-            var counts = [1]u32{0} ** 60;
+            var counts: [60]u32 = @splat(0);
             for (shifts) |shift| {
                 if (shift == null or shift.?.guardId.? != guardIdMostAsleep)
                     continue;
@@ -141,7 +141,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const ans2 = ans: {
         const sleepMinutes = try allocator.alloc([60]u16, (largestGuardId.? + 1));
         defer allocator.free(sleepMinutes);
-        @memset(sleepMinutes, [1]u16{0} ** 60);
+        @memset(sleepMinutes, @splat(0));
 
         for (shifts) |shift| {
             if (shift) |s| {

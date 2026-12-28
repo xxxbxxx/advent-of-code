@@ -6,9 +6,9 @@ const Card = u8;
 const Deck = tools.CircularBuffer(Card);
 
 fn playGame(hands: [2][]const Card, variant: enum { classic, recursive }, allocator: std.mem.Allocator) std.mem.Allocator.Error![2]u32 {
-    var previous = std.AutoHashMap([2]u32, void).init(allocator);
-    defer previous.deinit();
-    try previous.ensureTotalCapacity(150);
+    var previous: std.AutoHashMap([2]u32, void) = .empty;
+    defer previous.deinit(allocator);
+    try previous.ensureTotalCapacity(allocator, 150);
 
     var scores: [2]struct { prod: u32, sum: u16, count: u16 } = .{ .{ .prod = 0, .sum = 0, .count = 0 }, .{ .prod = 0, .sum = 0, .count = 0 } };
     var decks = [2]Deck{ Deck.init(allocator), Deck.init(allocator) };
@@ -32,7 +32,7 @@ fn playGame(hands: [2][]const Card, variant: enum { classic, recursive }, alloca
 
     while (true) {
         // doublon?
-        if (try previous.fetchPut([2]u32{ scores[0].prod, scores[1].prod }, {})) |_| {
+        if (try previous.fetchPut(allocator, [2]u32{ scores[0].prod, scores[1].prod }, {})) |_| {
             return [2]u32{ 1, 0 }; // player1 wins
         }
 
@@ -92,7 +92,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         var cards: [2][52]Card = undefined;
         var nb: [2]usize = .{ 0, 0 };
         var player: ?usize = null;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("Player {}:", line)) |fields| {
                 player = @as(u2, @intCast(fields[0].imm)) - 1;
@@ -122,6 +122,28 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\Player 1:
+        \\9
+        \\2
+        \\6
+        \\3
+        \\1
+        \\
+        \\Player 2:
+        \\5
+        \\8
+        \\4
+        \\7
+        \\10
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("306", res[0]);
+    try std.testing.expectEqualStrings("291", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day22.txt", run);

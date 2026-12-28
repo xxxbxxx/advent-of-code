@@ -46,8 +46,9 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day18.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day18.txt", allocator, .limited(1024 * 1024));
 
     const init_grid = blk: {
         var g: Grid = undefined;
@@ -78,8 +79,12 @@ pub fn main() anyerror!void {
         if (l != 0) nlights += 1;
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("ans = {}\n", nlights);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

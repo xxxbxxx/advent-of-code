@@ -21,8 +21,8 @@ fn runPrg(prg: []const Inst, in: []const u8) i64 {
     var in_idx: u32 = 0;
     var vars = [4]i64{ 0, 0, 0, 0 };
     for (prg) |inst| {
-        const a = &vars[@intFromEnum(inst.a)];
-        const b = if (inst.b == .reg) vars[@intFromEnum(inst.b.reg)] else inst.b.imm;
+        const a = &vars[@backingInt(inst.a)];
+        const b = if (inst.b == .reg) vars[@backingInt(inst.b.reg)] else inst.b.imm;
         switch (inst.op) {
             .inp => {
                 a.* = in[in_idx] - '0';
@@ -35,7 +35,7 @@ fn runPrg(prg: []const Inst, in: []const u8) i64 {
             .eql => a.* = @intFromBool(a.* == b),
         }
     }
-    return vars[@intFromEnum(Reg.z)];
+    return vars[@backingInt(Reg.z)];
 }
 
 fn decompiledToZig(in: [14]i64) i64 {
@@ -194,10 +194,10 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     defer arena_alloc.deinit();
     const arena = arena_alloc.allocator();
 
-    var prg = std.ArrayList(Inst).init(gpa);
+    var prg = std.array_list.Managed(Inst).init(gpa);
     defer prg.deinit();
 
-    var it = std.mem.tokenize(u8, input, "\n");
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
     while (it.next()) |line| {
         inline for ([_]OpCode{ .inp, .add, .mul, .div, .mod, .eql }) |op| {
             if (tools.match_pattern(@tagName(op) ++ " {} {}", line)) |val| {

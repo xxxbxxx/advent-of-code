@@ -16,10 +16,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         my_ticket: Ticket,
         all_tickets: []Ticket,
     } = blk: {
-        var field_descs = std.ArrayList(FieldRange).init(arena.allocator());
-        var tickets = std.ArrayList(Ticket).init(arena.allocator());
+        var field_descs = std.array_list.Managed(FieldRange).init(arena.allocator());
+        var tickets = std.array_list.Managed(Ticket).init(arena.allocator());
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{}: {}-{} or {}-{}", line)) |fields| { //zone: 47-249 or 265-972
                 const name = fields[0].lit;
@@ -39,7 +39,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
             } else { // 73,167,113,61,89,59,191,103,67,83,163,109,101,71,97,151,107,79,157,53
                 const numbers = try arena.allocator().alloc(u32, 32);
                 var nb: u32 = 0;
-                var it2 = std.mem.tokenize(u8, line, ",");
+                var it2 = std.mem.tokenizeAny(u8, line, ",");
                 while (it2.next()) |num| {
                     numbers[nb] = std.fmt.parseInt(u32, num, 10) catch unreachable;
                     nb += 1;
@@ -57,14 +57,14 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     };
 
     const ans1 = ans: {
-        var valid = [_]bool{false} ** 1000;
+        var valid: [1000]bool = @splat(false);
         for (param.fields) |f| {
             var i: u32 = f.r1.min;
-            while (i < f.r1.max) : (i += 1) {
+            while (i <= f.r1.max) : (i += 1) {
                 valid[i] = true;
             }
             var j: u32 = f.r2.min;
-            while (j < f.r2.max) : (j += 1) {
+            while (j <= f.r2.max) : (j += 1) {
                 valid[j] = true;
             }
         }
@@ -79,19 +79,19 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     };
 
     const ans2 = ans: {
-        var valid = [_]bool{false} ** 1000;
+        var valid: [1000]bool = @splat(false);
         for (param.fields) |f| {
             var i: u32 = f.r1.min;
-            while (i < f.r1.max) : (i += 1) {
+            while (i <= f.r1.max) : (i += 1) {
                 valid[i] = true;
             }
             var j: u32 = f.r2.min;
-            while (j < f.r2.max) : (j += 1) {
+            while (j <= f.r2.max) : (j += 1) {
                 valid[j] = true;
             }
         }
 
-        var possible_fields = [_]bool{true} ** 1000;
+        var possible_fields: [1000]bool = @splat(true);
         const nb_fields = param.fields.len;
         for (param.all_tickets) |t| {
             const is_valid_ticket = for (t) |it| {
@@ -160,6 +160,71 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test "day16 part1 AoC example" {
+    const res = try run(
+        \\class: 1-3 or 5-7
+        \\row: 6-11 or 33-44
+        \\seat: 13-40 or 45-50
+        \\
+        \\your ticket:
+        \\7,1,14
+        \\
+        \\nearby tickets:
+        \\7,3,47
+        \\40,4,50
+        \\55,2,20
+        \\38,6,12
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("71", res[0]);
+}
+
+test "day16 part2 AoC example" {
+    // Exemple AoC officiel part 2. Aucun champ ne commence par "departure",
+    // donc le produit est 1 (produit vide). Part 1 = 0 (toutes valeurs valides).
+    const res = try run(
+        \\class: 0-1 or 4-19
+        \\row: 0-5 or 8-19
+        \\seat: 0-13 or 16-19
+        \\
+        \\your ticket:
+        \\11,12,13
+        \\
+        \\nearby tickets:
+        \\3,9,18
+        \\15,1,5
+        \\5,14,9
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("0", res[0]);
+    try std.testing.expectEqualStrings("1", res[1]);
+}
+
+test "day16 part2 departure fields" {
+    // Cas custom avec champs "departure" pour tester la part 2.
+    // Les ranges sont disjointes donc le mapping champ→position est univoque.
+    // my_ticket = 1,10,20. departure time=1 (pos 0), departure location=10 (pos 1).
+    // Produit = 1 * 10 = 10.
+    const res = try run(
+        \\departure time: 1-3 or 5-7
+        \\departure location: 10-12 or 14-16
+        \\arrival station: 20-22 or 24-26
+        \\
+        \\your ticket:
+        \\1,10,20
+        \\
+        \\nearby tickets:
+        \\2,11,21
+        \\3,12,22
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("0", res[0]);
+    try std.testing.expectEqualStrings("10", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day16.txt", run);

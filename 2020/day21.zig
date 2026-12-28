@@ -14,24 +14,24 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         ingredients: [][]const u8,
         foods: []Food,
     } = param: {
-        var allergens_hash = std.StringHashMap(u16).init(allocator);
-        defer allergens_hash.deinit();
-        var ingredients_hash = std.StringHashMap(u16).init(allocator);
-        defer ingredients_hash.deinit();
-        var allergens = std.ArrayList([]const u8).init(arena.allocator());
-        var ingredients = std.ArrayList([]const u8).init(arena.allocator());
-        var foods = std.ArrayList(Food).init(arena.allocator());
+        var allergens_hash: std.StringHashMap(u16) = .empty;
+        defer allergens_hash.deinit(allocator);
+        var ingredients_hash: std.StringHashMap(u16) = .empty;
+        defer ingredients_hash.deinit(allocator);
+        var allergens = std.array_list.Managed([]const u8).init(arena.allocator());
+        var ingredients = std.array_list.Managed([]const u8).init(arena.allocator());
+        var foods = std.array_list.Managed(Food).init(arena.allocator());
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{} (contains {})", line)) |fields| {
                 var ings: [100]u16 = undefined;
                 var nb_ing: u32 = 0;
                 {
-                    var it2 = std.mem.tokenize(u8, fields[0].lit, " ,");
+                    var it2 = std.mem.tokenizeAny(u8, fields[0].lit, " ,");
                     while (it2.next()) |word| {
                         const ingredient_idx = blk: {
-                            const kv = try ingredients_hash.getOrPut(word);
+                            const kv = try ingredients_hash.getOrPut(allocator, word);
                             if (kv.found_existing)
                                 break :blk kv.value_ptr.*;
 
@@ -47,10 +47,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                 var algs: [100]u16 = undefined;
                 var nb_alg: u32 = 0;
                 {
-                    var it2 = std.mem.tokenize(u8, fields[1].lit, " ,");
+                    var it2 = std.mem.tokenizeAny(u8, fields[1].lit, " ,");
                     while (it2.next()) |word| {
                         const allergen_idx = blk: {
-                            const kv = try allergens_hash.getOrPut(word);
+                            const kv = try allergens_hash.getOrPut(allocator, word);
                             if (kv.found_existing)
                                 break :blk kv.value_ptr.*;
 
@@ -81,7 +81,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         };
     };
 
-    var inert_ings = std.ArrayList(u16).init(allocator);
+    var inert_ings = std.array_list.Managed(u16).init(allocator);
     defer inert_ings.deinit();
     const ans1 = ans: {
         var total: u32 = 0;
@@ -173,6 +173,19 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{s}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\mxmxvkd kfcds sqjhc nhms (contains dairy, fish)
+        \\trh fvjkl sbzzf mxmxvkd (contains dairy)
+        \\sqjhc fvjkl (contains soy)
+        \\sqjhc mxmxvkd sbzzf (contains fish)
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("5", res[0]);
+    try std.testing.expectEqualStrings("mxmxvkd,sqjhc,fvjkl", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day21.txt", run);

@@ -25,17 +25,17 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         maps: []Map,
     };
     const data = blk: {
-        var maps = std.ArrayList(Map).init(arena);
+        var maps = std.array_list.Managed(Map).init(arena);
         defer maps.deinit();
-        var seeds = std.ArrayList(Number).init(arena);
+        var seeds = std.array_list.Managed(Number).init(arena);
         defer seeds.deinit();
-        var ranges = std.ArrayList(Map.Range).init(arena);
+        var ranges = std.array_list.Managed(Map.Range).init(arena);
         defer ranges.deinit();
 
-        var it = std.mem.tokenize(u8, input, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("seeds: {}", line)) |vals| {
-                var it2 = std.mem.tokenize(u8, vals[0].lit, " ");
+                var it2 = std.mem.tokenizeScalar(u8, vals[0].lit, ' ');
                 while (it2.next()) |num| {
                     try seeds.append(try std.fmt.parseInt(Number, num, 10));
                 }

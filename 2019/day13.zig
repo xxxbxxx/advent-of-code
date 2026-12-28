@@ -21,7 +21,7 @@ fn tile_to_char(m: MapTile) u8 {
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -29,7 +29,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -83,7 +83,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         const cpu_out = &arcade.cpu_out;
 
         c.boot(boot_image);
-        _ = async c.run();
+        c.run();
 
         while (!c.is_halted()) {
             assert(c.io_mode == .output);
@@ -100,7 +100,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 arcade.screen.set(cpu_out.pos, @intCast(cpu_out.val));
             }
 
-            resume c.io_runframe;
+            c.run();
         }
         var blocks: usize = 0;
         for (arcade.screen.map) |m| {
@@ -116,7 +116,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         arcade.cpu.memory[0] = 2; // mode 'gratuit''
 
         trace("starting {}\n", .{arcade.cpu.name});
-        _ = async arcade.cpu.run();
+        arcade.cpu.run();
 
         const c = &arcade.cpu;
         const cpu_out = &arcade.cpu_out;
@@ -159,7 +159,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
 
             trace("resuming {}\n", .{c.name});
-            resume c.io_runframe;
+            c.run();
         }
 
         var storage: [10000]u8 = undefined;

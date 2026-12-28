@@ -7,7 +7,7 @@ const Fabric = tools.Map(u8, 1024, 1024, false);
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var fabric = Fabric{ .default_tile = 0 };
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("#{} @ {},{}: {}x{}", line) orelse unreachable;
             //const patchId = fields[0].imm;
@@ -36,7 +36,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     //var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     //defer arena.deinit();
     const ans2 = goodpatch: {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("#{} @ {},{}: {}x{}", line) orelse unreachable;
             const patchId = fields[0].imm;

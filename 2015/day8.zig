@@ -12,13 +12,14 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day8.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day8.txt", allocator, .limited(1024 * 1024));
 
     var size_doubleescpaed: u32 = 0;
     var size_escaped: u32 = 0;
     var size_final: u32 = 0;
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line_full| {
         const line_quoted = std.mem.trim(u8, line_full, " \n\r\t");
         if (line_quoted.len < 2)
@@ -54,9 +55,14 @@ pub fn main() anyerror!void {
         }
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("chars {}-{} = {}\n", size_escaped, size_final, size_escaped - size_final);
+    try out.flush();
     try out.print("chars {}-{} = {}\n", size_doubleescpaed, size_escaped, size_doubleescpaed - size_escaped);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

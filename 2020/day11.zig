@@ -23,7 +23,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         input[((height + 1) * stride) + width + 2] = '\n';
 
         var y: usize = 1;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             @memcpy(input[y * stride + 1 .. y * stride + 1 + width], line[0..width]);
             input[y * stride + 0] = '.';
@@ -118,14 +118,14 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
 
                         var d: i32 = 0;
                         var count: u32 = 0;
-                        var done: @Vector(8, u1) = [1]u1{0} ** 8;
+                        var done: @Vector(8, u1) = @splat(0);
                         while (@reduce(.And, done) == 0) {
                             d += 1;
                             inline for (neighbours, 0..) |o, i| {
                                 const n = p.add(Vec2{ .x = o.x * d, .y = o.y * d });
                                 if (n.x < 1 or n.y < 1 or n.x > param.width or n.y > param.height) {
                                     done[i] = 1;
-                                } else if (done[i] != 0) {
+                                } else if (done[i] == 0) {
                                     const seat = prev[@as(usize, @intCast(n.y)) * param.stride + @as(usize, @intCast(n.x))];
                                     if (seat == '#') {
                                         count += 1;
@@ -165,6 +165,25 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\L.LL.LL.LL
+        \\LLLLLLL.LL
+        \\L.L.L..L..
+        \\LLLL.LL.LL
+        \\L.LL.LL.LL
+        \\L.LLLLL.LL
+        \\..L.L.....
+        \\LLLLLLLLLL
+        \\L.LLLLLL.L
+        \\L.LLLLL.LL
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("37", res[0]);
+    try std.testing.expectEqualStrings("26", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day11.txt", run);

@@ -9,7 +9,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -36,6 +38,7 @@ pub fn main() anyerror!void {
             if (!shortestfound) {
                 shortestfound = true;
                 try stdout.print("shortest='{}'\n", .{node.state});
+                try stdout.flush();
             }
             longest = if (node.state.len > longest) node.state.len else longest;
             continue;
@@ -77,4 +80,5 @@ pub fn main() anyerror!void {
         }
     }
     try stdout.print("longest={}\n", .{longest});
+    try stdout.flush();
 }

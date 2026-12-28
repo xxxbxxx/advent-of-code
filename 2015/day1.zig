@@ -12,21 +12,27 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day1.txt", limit);
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
+
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day1.txt", allocator, .limited(1024 * 1024));
 
     var floor: i32 = 0;
     for (text, 0..) |c, i| {
         if (c == '(') floor += 1;
         if (c == ')') floor -= 1;
         if (floor == -1) {
-            const out = std.io.getStdOut().writer();
-            try out.print("{}\n", i + 1);
+            try stdout.print("{}\n", i + 1);
+            try stdout.flush();
             break;
         }
     }
-    const out = std.io.getStdOut().writer();
-    try out.print("{}\n", floor);
+
+    try stdout.print("{}\n", floor);
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

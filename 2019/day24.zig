@@ -29,13 +29,13 @@ fn trace_grid(header: []const u8, g: Grid) void {
 
 const neibourgh_masks_part1: [25]Grid = blk: {
     @setEvalBranchQuota(4000);
-    var neib = [1]Grid{null_grid} ** 25;
+    var neib: [25]Grid = @splat(null_grid);
     for (&neib, 0..) |*grid, i| {
         var j: u32 = 0;
         while (j < 25) : (j += 1) {
             grid.setValue(j, //
                 (@intFromBool((i / 5) == (j / 5)) & (@intFromBool(i == j + 1) | @intFromBool(j == i + 1))) // same line
-            | (@intFromBool(i == j + 5) | @intFromBool(j == i + 5)) != 0); // same column
+                | (@intFromBool(i == j + 5) | @intFromBool(j == i + 5)) != 0); // same column
         }
     }
     break :blk neib;
@@ -79,7 +79,7 @@ const neibourgh_masks_part2: [25][3]Grid = blk: {
     };
 
     //@setEvalBranchQuota(4000);
-    var neib = [1][3]Grid{[3]Grid{ null_grid, null_grid, null_grid }} ** 25;
+    var neib: [25][3]Grid = @splat(@splat(null_grid));
     for (&neib, 0..) |*layers, i| {
         for (table[i]) |maybe_square| {
             if (maybe_square) |sq| layers[1 + sq.l].set(sq.i);
@@ -120,7 +120,7 @@ pub fn run(_: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]cons
 
     const ans1 = ans: {
         const Visited = std.StaticBitSet(1 << 25); // 4Mo
-        var visited = Visited.initEmpty();
+        var visited: Visited = .empty;
 
         const neibourgh_masks = neibourgh_masks_part1;
         for (neibourgh_masks) |g| trace_grid("neibourgh_mask:\n", g);
@@ -157,7 +157,7 @@ pub fn run(_: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]cons
     const ans2 = ans: {
         const masks = neibourgh_masks_part2;
 
-        var world = [1]Grid{null_grid} ** 300;
+        var world: [300]Grid = @splat(null_grid);
         world[world.len / 2] = start_grid;
 
         // ultime layer: zero padding
@@ -175,9 +175,9 @@ pub fn run(_: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]cons
                     var i: u32 = 0;
                     while (i < 25) : (i += 1) {
                         const count = 0 //
-                        + @popCount(world[(idx + 1) - 1].mask & masks[i][0].mask) //
-                        + @popCount(world[(idx + 1) + 0].mask & masks[i][1].mask) //
-                        + @popCount(world[(idx + 1) + 1].mask & masks[i][2].mask);
+                            + @popCount(world[(idx + 1) - 1].mask & masks[i][0].mask) //
+                            + @popCount(world[(idx + 1) + 0].mask & masks[i][1].mask) //
+                            + @popCount(world[(idx + 1) + 1].mask & masks[i][2].mask);
 
                         if (world[(idx + 1) + 0].isSet(i)) {
                             layer.setValue(i, (count == 1));

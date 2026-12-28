@@ -14,7 +14,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         maps[0].fill('.', null);
         maps[1].fill('.', null);
         var p = Vec2{ .x = 0, .y = 0 };
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             maps[0].setLine(p, line);
             p.y += 1;

@@ -49,7 +49,7 @@ fn longuest_seq(candidate: []const u8, string: []const u8) []const u8 {
 fn reduce(string: []const u8, pattern: []const u8, replace: []const u8, storage: []u8) []const u8 {
     var cursor: usize = 0;
     var first = true;
-    var it = std.mem.split(u8, string, pattern);
+    var it = std.mem.splitSequence(u8, string, pattern);
     while (it.next()) |str| {
         if (!first) {
             @memcpy(storage[cursor .. cursor + replace.len], replace);
@@ -65,7 +65,7 @@ fn reduce(string: []const u8, pattern: []const u8, replace: []const u8, storage:
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -73,7 +73,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -93,7 +93,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     cpu.boot(boot_image);
     cpu.memory[0] = 2;
     trace("starting {}\n", .{cpu.name});
-    _ = async cpu.run();
+    cpu.run();
 
     var map = Map{ .default_tile = MapTiles.unknown };
 
@@ -165,7 +165,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
         }
         trace("resuming {}\n", .{cpu.name});
-        resume cpu.io_runframe;
+        cpu.run();
     }
 
     var alignpar: i32 = 0;
@@ -314,7 +314,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     //    cpu.boot(boot_image);
     //    cpu.memory[0] = 2;
     //    trace("starting {}\n", .{cpu.name});
-    //    _ = async cpu.run();
+    //    cpu.run();
 
     while (!cpu.is_halted()) {
         if (cpu.io_mode == .input) {
@@ -333,7 +333,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
         }
         trace("resuming {s}\n", .{cpu.name});
-        resume cpu.io_runframe;
+        cpu.run();
     }
 
     return [_][]const u8{

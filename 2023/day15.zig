@@ -18,7 +18,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const ans1 = ans: {
         var sum: u32 = 0;
-        var it = std.mem.tokenize(u8, text, "\n\r\t,");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t,");
         while (it.next()) |segment| {
             sum += hash(segment);
         }
@@ -26,11 +26,11 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     const ans2 = ans: {
-        var boxes: [256]std.StringArrayHashMap(u32) = undefined;
-        for (&boxes) |*b| b.* = std.StringArrayHashMap(u32).init(allocator);
-        defer for (&boxes) |*b| b.deinit();
+        var boxes: [256]std.array_hash_map.String(u32) = undefined;
+        for (&boxes) |*b| b.* = .empty;
+        defer for (&boxes) |*b| b.deinit(allocator);
 
-        var it = std.mem.tokenize(u8, text, ",\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, ",\n\r\t");
         while (it.next()) |segment| {
             if (tools.match_pattern("{}-", segment)) |vals| {
                 const label = vals[0].lit;
@@ -38,7 +38,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             } else if (tools.match_pattern("{}={}", segment)) |vals| {
                 const label = vals[0].lit;
                 const focal = vals[1].imm;
-                _ = try boxes[hash(label)].fetchPut(label, @intCast(focal));
+                _ = try boxes[hash(label)].fetchPut(allocator, label, @intCast(focal));
             } else unreachable;
         }
 

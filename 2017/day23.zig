@@ -59,16 +59,20 @@ pub fn yolo() u32 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
     try stdout.print("yolo = {}\n", .{yolo()});
+    try stdout.flush();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day23.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day23.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Opcode = enum {
@@ -89,7 +93,7 @@ pub fn main() anyerror!void {
     var program: [500]Insn = undefined;
     var program_len: usize = 0;
 
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     while (it.next()) |line| {
         if (match_insn("set {} {}", line)) |vals| {
             program[program_len].opcode = .set;
@@ -155,7 +159,7 @@ pub fn main() anyerror!void {
     //cpus[0].regs['p' - 'a'] = 0;
     //cpus[1].regs['p' - 'a'] = 1;
 
-    var c = Computer{ .pc = 0, .regs = [1]i64{0} ** 32, .rcv_queue = undefined, .rcv_len = 0, .send_count = 0 };
+    var c = Computer{ .pc = 0, .regs = @splat(0), .rcv_queue = undefined, .rcv_len = 0, .send_count = 0 };
     c.regs[0] = 1;
 
     var muls: u32 = 0;
@@ -214,9 +218,9 @@ pub fn main() anyerror!void {
             .mod => {
                 c.regs[insn.arg[0].reg] =
                     @mod(c.regs[insn.arg[0].reg], switch (insn.arg[1]) {
-                    .imm => |imm| imm,
-                    .reg => |reg| c.regs[reg],
-                });
+                        .imm => |imm| imm,
+                        .reg => |reg| c.regs[reg],
+                    });
             },
 
             .jgz => {
@@ -254,4 +258,5 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("muls = {}\ncpu = {}, reg'h'={}\n", .{ muls, c, c.regs['h' - 'a'] });
+    try stdout.flush();
 }

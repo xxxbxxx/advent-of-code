@@ -43,6 +43,7 @@ cimgui/x64/
 # Test / Build
 build/
 zig-cache/
+.zig-cache/
 zig-out/
 imgui.ini
 debug/

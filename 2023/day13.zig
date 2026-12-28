@@ -19,7 +19,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         col1: ?usize = null,
     };
     const patterns = blk: {
-        var pats = std.ArrayList(Pattern).init(arena);
+        var pats = std.array_list.Managed(Pattern).init(arena);
         defer pats.deinit();
 
         var it = std.mem.tokenizeSequence(u8, text, "\n\n");
@@ -94,7 +94,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                         const l1 = y - i - 1;
                         const l2 = y + i;
                         if (l2 >= height) break true;
-                        //std.debug.print("{} {}: '{s}'=='{s}'\n", .{l1, l2, pat[l1 * stride .. l1 * stride + width], pat[l2 * stride .. l2 * stride + width]});
+                        //std.debug.print("{} {}: '{s}'=='{s}'\n', .{l1, l2, pat[l1 * stride .. l1 * stride + width], pat[l2 * stride .. l2 * stride + width]});
                         if (!std.mem.eql(u8, pat[l1 * stride .. l1 * stride + width], pat[l2 * stride .. l2 * stride + width])) break false;
                     } else true;
 

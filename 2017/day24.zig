@@ -56,21 +56,24 @@ fn recurse(components: []Component, depth: u32, con: u32, strength: u32) Bridge 
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day24.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day24.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var components_buf: [5000]Component = undefined;
 
     const components = blk: {
         var len: usize = 0;
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         while (it.next()) |line| {
             if (tools.match_pattern("{}/{}", line)) |vals| {
                 components_buf[len] = Component{ @as(u32, @intCast(vals[0].imm)), @as(u32, @intCast(vals[1].imm)) };
@@ -83,6 +86,7 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("components = {}\n", .{components.len});
+    try stdout.flush();
 
     const before = blk: {
         var sum: u32 = 0;
@@ -92,6 +96,7 @@ pub fn main() anyerror!void {
         break :blk sum;
     };
     try stdout.print("strongest = {}\n", .{recurse(components, 0, 0, 0)});
+    try stdout.flush();
     const after = blk: {
         var sum: u32 = 0;
         for (components) |c| {

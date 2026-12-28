@@ -9,13 +9,16 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day12.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day12.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var process_groups: [2000]u16 = undefined;
@@ -28,14 +31,14 @@ pub fn main() anyerror!void {
     while (dirty) {
         dirty = false;
         @memset(&used_groups, false);
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line0| {
             const line = std.mem.trim(u8, line0, " \n\t\r");
             if (line.len == 0) continue;
 
             const min_group = blk: {
                 var g: ?u16 = null;
-                var it2 = std.mem.tokenize(u8, line, "<->, \t");
+                var it2 = std.mem.tokenizeAny(u8, line, "<->, \t");
                 while (it2.next()) |num| {
                     const process = std.fmt.parseInt(u32, num, 10) catch unreachable;
                     if (g == null or g.? > process_groups[process])
@@ -44,7 +47,7 @@ pub fn main() anyerror!void {
                 break :blk g.?;
             };
 
-            var it2 = std.mem.tokenize(u8, line, "<->, \t");
+            var it2 = std.mem.tokenizeAny(u8, line, "<->, \t");
             while (it2.next()) |num| {
                 const process = std.fmt.parseInt(u32, num, 10) catch unreachable;
                 if (process_groups[process] != min_group) {
@@ -75,4 +78,5 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("group0={}, numgroups={}\n", .{ group0size, numgroups });
+    try stdout.flush();
 }

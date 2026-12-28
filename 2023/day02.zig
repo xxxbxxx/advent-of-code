@@ -11,21 +11,21 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     const SubSet = @Vector(3, u8);
     const games = blk: {
-        var list = std.ArrayList([]const SubSet).init(arena);
+        var list = std.array_list.Managed([]const SubSet).init(arena);
         defer list.deinit();
 
-        var it = std.mem.tokenize(u8, input, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
         while (it.next()) |line| {
             const game = tools.match_pattern("Game {}: {}", line) orelse continue;
             const game_num: u32 = @intCast(game[0].imm);
             assert(game_num == list.items.len + 1);
 
-            var subsets = std.ArrayList(SubSet).init(arena);
+            var subsets = std.array_list.Managed(SubSet).init(arena);
             defer subsets.deinit();
-            var subset_it = std.mem.tokenize(u8, game[1].lit, ";");
+            var subset_it = std.mem.tokenizeAny(u8, game[1].lit, ";");
             while (subset_it.next()) |subset| {
                 var rgb: SubSet = .{ 0, 0, 0 };
-                var cube_it = std.mem.tokenize(u8, subset, ",");
+                var cube_it = std.mem.tokenizeAny(u8, subset, ",");
                 while (cube_it.next()) |cube_raw| {
                     const cube = std.mem.trim(u8, cube_raw, " ");
                     if (tools.match_pattern("{} red", cube)) |vals| rgb[0] = @intCast(vals[0].imm);

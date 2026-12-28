@@ -26,7 +26,7 @@ fn parse_line(line: []const u8, op: *Operation, in: []Input, out: *Wire) void {
     var index_in: u32 = 0;
     var arrow_found: bool = false;
     op.* = .NONE;
-    var it = std.mem.split(u8, line, " ");
+    var it = std.mem.splitScalar(u8, line, ' ');
     while (it.next()) |par| {
         if (std.mem.eql(u8, "AND", par)) {
             op.* = .AND;
@@ -113,13 +113,14 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day7.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day7.txt", allocator, .limited(1024 * 1024));
 
     const gates = try allocator.alloc(Gate, 1000);
     var igate: u32 = 0;
 
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line_full| {
         const line = std.mem.trim(u8, line_full, " \n\r\t");
         if (line.len == 0)
@@ -137,9 +138,13 @@ pub fn main() anyerror!void {
     const force_wire = Wire{ 'b', ' ' };
     getgate(gates, force_wire).val = 3176;
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     const w = Wire{ 'a', ' ' };
     try out.print("lights={} \n", compute(gates, w));
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

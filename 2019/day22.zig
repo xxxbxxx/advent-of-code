@@ -29,7 +29,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
         const m = (cardmax + 1);
         var shuffle = AffineFunc{ .a = 1, .b = 0 };
 
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             const step = blk: {
                 if (tools.match_pattern("deal with increment {}", line)) |vals| {
@@ -65,7 +65,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
         const m = (cardmax + 1);
         var shuffle = AffineFunc{ .a = 1, .b = 0 };
 
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         while (it.next()) |line| {
             const step = blk: {
                 if (tools.match_pattern("deal with increment {}", line)) |vals| {

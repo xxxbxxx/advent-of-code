@@ -21,13 +21,13 @@ const PortalContext = struct {
         return a == b;
     }
 };
-const Portals = std.ArrayHashMap(u10, struct { out: Vec2, in: Vec2 }, PortalContext, false);
+const Portals = std.array_hash_map.Custom(u10, struct { out: Vec2, in: Vec2 }, PortalContext, false);
 
 const Edge = enum { inner, outer };
 
-fn addPortal(portals: *Portals, pos: Vec2, letter1: u8, letter2: u8, edge: Edge) void {
+fn addPortal(portals: *Portals, allocator: std.mem.Allocator, pos: Vec2, letter1: u8, letter2: u8, edge: Edge) void {
     const tag = @as(u10, @intCast(letter1 - 'A')) * 26 + @as(u10, @intCast(letter2 - 'A'));
-    const entry = portals.getOrPut(tag) catch unreachable;
+    const entry = portals.getOrPut(allocator, tag) catch unreachable;
     if (edge == .inner) {
         entry.value_ptr.in = pos;
     } else {
@@ -35,7 +35,7 @@ fn addPortal(portals: *Portals, pos: Vec2, letter1: u8, letter2: u8, edge: Edge)
     }
 }
 
-fn parseLine(input: []const u8, stride: usize, p0: Vec2, p1: Vec2, inc: Vec2, edge: Edge, offset_letter1: isize, offset_letter2: isize, portals: *Portals) void {
+fn parseLine(input: []const u8, stride: usize, p0: Vec2, p1: Vec2, inc: Vec2, edge: Edge, offset_letter1: isize, offset_letter2: isize, portals: *Portals, allocator: std.mem.Allocator) void {
     var p = p0;
     while (@reduce(.Or, p != p1)) : (p += inc) {
         const o = offset_from_pos(p, stride);
@@ -44,14 +44,14 @@ fn parseLine(input: []const u8, stride: usize, p0: Vec2, p1: Vec2, inc: Vec2, ed
             '.' => {
                 const l1 = input[@intCast(@as(isize, @intCast(o)) + offset_letter1)];
                 const l2 = input[@intCast(@as(isize, @intCast(o)) + offset_letter2)];
-                addPortal(portals, p, l1, l2, edge);
+                addPortal(portals, allocator, p, l1, l2, edge);
             },
             else => unreachable,
         }
     }
 }
 
-fn parsePortals(input: []const u8, stride: usize, width: u15, height: u15, portals: *Portals) void {
+fn parsePortals(input: []const u8, stride: usize, width: u15, height: u15, portals: *Portals, allocator: std.mem.Allocator) void {
     const outer_top: u15 = 2;
     const outer_left: u15 = 2;
     const outer_bottom: u15 = height - 3;
@@ -71,15 +71,15 @@ fn parsePortals(input: []const u8, stride: usize, width: u15, height: u15, porta
     assert(input[inner_right + inner_bottom * stride] == '#' and input[(inner_right + 0) + (inner_bottom - 1) * stride] == '#' and input[(inner_right - 1) + (inner_bottom + 0) * stride] == '#' and input[(inner_right - 1) + (inner_bottom - 1) * stride] == ' ');
 
     const offset_line: isize = @intCast(stride);
-    parseLine(input, stride, Vec2{ outer_left, outer_top }, Vec2{ outer_right, outer_top }, Vec2{ 1, 0 }, .outer, -offset_line * 2, -offset_line, portals);
-    parseLine(input, stride, Vec2{ outer_left, outer_bottom }, Vec2{ outer_right, outer_bottom }, Vec2{ 1, 0 }, .outer, offset_line, offset_line * 2, portals);
-    parseLine(input, stride, Vec2{ outer_left, outer_top }, Vec2{ outer_left, outer_bottom }, Vec2{ 0, 1 }, .outer, -2, -1, portals);
-    parseLine(input, stride, Vec2{ outer_right, outer_top }, Vec2{ outer_right, outer_bottom }, Vec2{ 0, 1 }, .outer, 1, 2, portals);
+    parseLine(input, stride, Vec2{ outer_left, outer_top }, Vec2{ outer_right, outer_top }, Vec2{ 1, 0 }, .outer, -offset_line * 2, -offset_line, portals, allocator);
+    parseLine(input, stride, Vec2{ outer_left, outer_bottom }, Vec2{ outer_right, outer_bottom }, Vec2{ 1, 0 }, .outer, offset_line, offset_line * 2, portals, allocator);
+    parseLine(input, stride, Vec2{ outer_left, outer_top }, Vec2{ outer_left, outer_bottom }, Vec2{ 0, 1 }, .outer, -2, -1, portals, allocator);
+    parseLine(input, stride, Vec2{ outer_right, outer_top }, Vec2{ outer_right, outer_bottom }, Vec2{ 0, 1 }, .outer, 1, 2, portals, allocator);
 
-    parseLine(input, stride, Vec2{ inner_left, inner_top }, Vec2{ inner_right, inner_top }, Vec2{ 1, 0 }, .inner, offset_line, offset_line * 2, portals);
-    parseLine(input, stride, Vec2{ inner_left, inner_bottom }, Vec2{ inner_right, inner_bottom }, Vec2{ 1, 0 }, .inner, -offset_line * 2, -offset_line, portals);
-    parseLine(input, stride, Vec2{ inner_left, inner_top }, Vec2{ inner_left, inner_bottom }, Vec2{ 0, 1 }, .inner, 1, 2, portals);
-    parseLine(input, stride, Vec2{ inner_right, inner_top }, Vec2{ inner_right, inner_bottom }, Vec2{ 0, 1 }, .inner, -2, -1, portals);
+    parseLine(input, stride, Vec2{ inner_left, inner_top }, Vec2{ inner_right, inner_top }, Vec2{ 1, 0 }, .inner, offset_line, offset_line * 2, portals, allocator);
+    parseLine(input, stride, Vec2{ inner_left, inner_bottom }, Vec2{ inner_right, inner_bottom }, Vec2{ 1, 0 }, .inner, -offset_line * 2, -offset_line, portals, allocator);
+    parseLine(input, stride, Vec2{ inner_left, inner_top }, Vec2{ inner_left, inner_bottom }, Vec2{ 0, 1 }, .inner, 1, 2, portals, allocator);
+    parseLine(input, stride, Vec2{ inner_right, inner_top }, Vec2{ inner_right, inner_bottom }, Vec2{ 0, 1 }, .inner, -2, -1, portals, allocator);
 }
 
 fn flood_fill_recurse(input: []const u8, stride: usize, p: Vec2, depth: u16, dmap: []u16) void {
@@ -117,17 +117,17 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const height: u15 = @intCast(input.len / stride);
     const width: u15 = @intCast(stride - 1);
 
-    var portals = Portals.init(allocator);
-    defer portals.deinit();
+    var portals: Portals = .empty;
+    defer portals.deinit(allocator);
     const tagAA: u10 = @as(u10, @intCast(0)) * 26 + @as(u10, @intCast(0));
     const tagZZ: u10 = @as(u10, @intCast('Z' - 'A')) * 26 + @as(u10, @intCast('Z' - 'A'));
     {
-        const entryAA = portals.getOrPut(tagAA) catch unreachable;
-        const entryZZ = portals.getOrPut(tagZZ) catch unreachable;
+        const entryAA = portals.getOrPut(allocator, tagAA) catch unreachable;
+        const entryZZ = portals.getOrPut(allocator, tagZZ) catch unreachable;
         entryAA.value_ptr.in = Vec2{ 50, 50 }; // n'existe pas -> point inatteignable au centre
         entryZZ.value_ptr.in = Vec2{ 52, 52 }; // n'existe pas -> point inatteignable au centre
 
-        parsePortals(input, stride, width, height, &portals);
+        parsePortals(input, stride, width, height, &portals, allocator);
 
         trace("portals: count={}\n", .{portals.count()});
         var it = portals.iterator();

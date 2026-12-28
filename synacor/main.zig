@@ -100,7 +100,7 @@ const VM = struct {
 
     fn execInsn(s: *State, insn: Insn, out: *[]u8, in: *[]const u8) !void {
         switch (insn) {
-            .halt => |_| s.ip = null,
+            .halt => s.ip = null,
             .set => |arg| s.regs[asRegister(arg.a).?] = getVal(s, arg.b),
             .push => |arg| {
                 s.stack[s.sp] = getVal(s, arg.a);
@@ -132,7 +132,7 @@ const VM = struct {
                 s.sp += 1;
                 s.ip = getVal(s, arg.a);
             },
-            .ret => |_| if (s.sp > 0) {
+            .ret => if (s.sp > 0) {
                 s.sp -= 1;
                 s.ip = s.stack[s.sp];
             } else {
@@ -148,7 +148,7 @@ const VM = struct {
                 s.regs[asRegister(arg.a).?] = in.*[0];
                 in.* = in.*[1..];
             },
-            .noop => |_| {},
+            .noop => {},
         }
         if (s.sp >= s.stack.len) return error.StackOverflow;
     }
@@ -271,7 +271,7 @@ const IFPlayer = struct {
     }
 
     fn parseRoom(id: RoomId, text: []const u8, arena: std.mem.Allocator) !RoomDesc {
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         const name = while (it.next()) |line| {
             if (tools.match_pattern("== {} ==", line)) |fields| {
                 break try arena.dupe(u8, fields[0].lit);
@@ -282,9 +282,9 @@ const IFPlayer = struct {
 
         const desc = try arena.dupe(u8, it.next() orelse unreachable);
 
-        var objs = std.ArrayList(Object).init(arena);
-        var inv = std.ArrayList(Object).init(arena);
-        var exits = std.ArrayList(Exit).init(arena);
+        var objs = std.array_list.Managed(Object).init(arena);
+        var inv = std.array_list.Managed(Object).init(arena);
+        var exits = std.array_list.Managed(Exit).init(arena);
 
         section: while (it.next()) |line| {
             if (tools.match_pattern("There {} exit", line)) |_| {
@@ -393,8 +393,8 @@ fn maybeQueueNewRoomToExplore(vms: *VM.State, node: BFS.Node, t: TraceStep, room
     });
 }
 
-fn grepCode(text: []const u8, stdout: std.fs.File.Writer, visited_codes: anytype) !void {
-    var it = std.mem.tokenize(u8, text, " .,-;:!?\"'\t\n");
+fn grepCode(text: []const u8, stdout: *std.Io.Writer, visited_codes: anytype) !void {
+    var it = std.mem.tokenizeAny(u8, text, " .,-;:!?\"'\t\n");
     // de la forme:      "fFHcqYpjxGoi"
     next_word: while (it.next()) |word| {
         if (word.len < 12) continue :next_word;
@@ -408,13 +408,15 @@ fn grepCode(text: []const u8, stdout: std.fs.File.Writer, visited_codes: anytype
     }
 }
 
-pub fn main() !void {
-    const stdout = std.io.getStdOut().writer();
-    const stdin = std.io.getStdIn().reader();
+pub fn main(init: std.process.Init) !void {
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer: std.Io.File.Writer = .init(.stdout(), init.io, &stdout_buffer);
+    var stdin_buffer: [1024]u8 = undefined;
+    var stdin_reader: std.Io.File.Reader = .init(.stdin(), init.io, &stdin_buffer);
+    const stdout = &stdout_writer.interface;
+    const stdin = &stdin_reader.interface;
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
+    const allocator = init.gpa;
 
     var vm_state = VM.State{
         .ip = 0,
@@ -423,7 +425,7 @@ pub fn main() !void {
         .mem = undefined,
         .stack = undefined,
     };
-    _ = try std.fs.cwd().readFile("synacor/challenge.bin", @as([*]u8, @ptrCast(&vm_state.mem))[0 .. vm_state.mem.len * @sizeOf(VM.Word)]);
+    _ = try std.Io.Dir.cwd().readFile(init.io, "synacor/challenge.bin", @as([*]u8, @ptrCast(&vm_state.mem))[0 .. vm_state.mem.len * @sizeOf(VM.Word)]);
 
     var buf_out: [10000]u8 = undefined;
     var buf_in: [1024]u8 = undefined;
@@ -445,23 +447,24 @@ pub fn main() !void {
         const in = "take business card\ntake strange book\noutside\n";
         try grepCode(VM.run(&vm_state, in, &buf_out, null), stdout, &visitedcodes);
     }
+    try stdout.flush();
 
     const interractive = true;
     const bruteforce_teleporter = false; // laisse béton. il faut vraiment decompiler et debugguer
     if (interractive) {
         var in: []const u8 = "";
-        var breakpoints = std.ArrayList(u15).init(allocator);
+        var breakpoints = std.array_list.Managed(u15).init(allocator);
         defer breakpoints.deinit();
         while (vm_state.ip != null) {
             const out = VM.run(&vm_state, in, &buf_out, VM.Debug{ .breakpoints = breakpoints.items, .watchpoints = &[0]u15{} });
 
             try stdout.writeAll(out);
+            try stdout.flush();
 
             while (true) {
-                print("[DEBUG] ip={?}, sp={} regs={d}\n", .{ vm_state.ip, vm_state.sp, vm_state.regs });
+                print("[DEBUG] ip={?}, sp={} regs={any}\n", .{ vm_state.ip, vm_state.sp, vm_state.regs });
 
-                in = (try stdin.readUntilDelimiterOrEof(&buf_in, '\n')) orelse break;
-                buf_in[in.len] = '\n';
+                in = (try stdin.takeDelimiterInclusive('\n'));
                 in.len += 1;
 
                 if (!std.mem.startsWith(u8, in, "dbg "))
@@ -498,6 +501,7 @@ pub fn main() !void {
                     }
                 }
                 in = "";
+                try stdout.flush();
             }
         }
     } else if (bruteforce_teleporter) {
@@ -646,4 +650,5 @@ pub fn main() !void {
     }
 
     try stdout.print("fin.\n", .{});
+    try stdout.flush();
 }

@@ -19,10 +19,10 @@ const Workflow = struct {
     rules: []const Rule,
     finally: WorkflowIndex,
 
-    fn toWorkflowIndex(wfs: *std.StringArrayHashMap(@This()), label: []const u8) !WorkflowIndex {
+    fn toWorkflowIndex(wfs: *std.array_hash_map.String(@This()), allocator: std.mem.Allocator, label: []const u8) !WorkflowIndex {
         if (std.mem.eql(u8, label, "A")) return accepted;
         if (std.mem.eql(u8, label, "R")) return rejected;
-        return @intCast((try wfs.getOrPut(label)).index);
+        return @intCast((try wfs.getOrPut(allocator, label)).index);
     }
 };
 const Part = [4]u16;
@@ -33,49 +33,49 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const workflows, const parts = input: {
-        var wfs = std.StringArrayHashMap(Workflow).init(allocator);
-        defer wfs.deinit();
-        _ = try wfs.getOrPut("in"); // "in" at index zero
+        var wfs: std.array_hash_map.String(Workflow) = .empty;
+        defer wfs.deinit(allocator);
+        _ = try wfs.getOrPut(allocator, "in"); // "in" at index zero
 
-        var ps = std.ArrayList(Part).init(arena);
+        var ps = std.array_list.Managed(Part).init(arena);
         defer ps.deinit();
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("{x={},m={},a={},s={}}", line)) |vals| {
                 var p: Part = undefined;
-                p[@intFromEnum(Category.x)] = @intCast(vals[0].imm);
-                p[@intFromEnum(Category.m)] = @intCast(vals[1].imm);
-                p[@intFromEnum(Category.a)] = @intCast(vals[2].imm);
-                p[@intFromEnum(Category.s)] = @intCast(vals[3].imm);
+                p[@backingInt(Category.x)] = @intCast(vals[0].imm);
+                p[@backingInt(Category.m)] = @intCast(vals[1].imm);
+                p[@backingInt(Category.a)] = @intCast(vals[2].imm);
+                p[@backingInt(Category.s)] = @intCast(vals[3].imm);
                 try ps.append(p);
             } else if (tools.match_pattern("{}{{}}", line)) |vals| {
                 const label = vals[0].lit;
-                var rules = std.ArrayList(Rule).init(arena);
+                var rules = std.array_list.Managed(Rule).init(arena);
                 defer rules.deinit();
                 var final: ?WorkflowIndex = null;
 
-                var it2 = std.mem.tokenize(u8, vals[1].lit, ",");
+                var it2 = std.mem.tokenizeScalar(u8, vals[1].lit, ',');
                 while (it2.next()) |rule| {
                     if (tools.match_pattern("{}<{}:{}", rule)) |vals2| {
                         try rules.append(.{
                             .cat = std.meta.stringToEnum(Category, vals2[0].lit).?,
                             .cond = .lt,
                             .val = @intCast(vals2[1].imm),
-                            .send = try Workflow.toWorkflowIndex(&wfs, vals2[2].lit),
+                            .send = try Workflow.toWorkflowIndex(&wfs, allocator, vals2[2].lit),
                         });
                     } else if (tools.match_pattern("{}>{}:{}", rule)) |vals2| {
                         try rules.append(.{
                             .cat = std.meta.stringToEnum(Category, vals2[0].lit).?,
                             .cond = .gt,
                             .val = @intCast(vals2[1].imm),
-                            .send = try Workflow.toWorkflowIndex(&wfs, vals2[2].lit),
+                            .send = try Workflow.toWorkflowIndex(&wfs, allocator, vals2[2].lit),
                         });
                     } else {
-                        final = try Workflow.toWorkflowIndex(&wfs, rule);
+                        final = try Workflow.toWorkflowIndex(&wfs, allocator, rule);
                     }
                 }
-                try wfs.put(label, .{ .rules = try rules.toOwnedSlice(), .finally = final.? });
+                try wfs.put(allocator, label, .{ .rules = try rules.toOwnedSlice(), .finally = final.? });
             } else unreachable;
         }
         break :input .{ try arena.dupe(Workflow, wfs.values()), try ps.toOwnedSlice() };
@@ -88,8 +88,8 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             while (idx != accepted and idx != rejected) {
                 idx = next: for (workflows[idx].rules) |r| {
                     switch (r.cond) {
-                        .lt => if (p[@intFromEnum(r.cat)] < r.val) break :next r.send,
-                        .gt => if (p[@intFromEnum(r.cat)] > r.val) break :next r.send,
+                        .lt => if (p[@backingInt(r.cat)] < r.val) break :next r.send,
+                        .gt => if (p[@backingInt(r.cat)] > r.val) break :next r.send,
                     }
                 } else workflows[idx].finally;
             }
@@ -134,7 +134,7 @@ fn propagate(workflows: []const Workflow, wf_idx: WorkflowIndex, p0: PartRange) 
             for (workflows[wf_idx].rules) |r| {
                 switch (r.cond) {
                     .lt => {
-                        const range = &p[@intFromEnum(r.cat)];
+                        const range = &p[@backingInt(r.cat)];
                         const orig = range.*;
                         range.max = r.val;
                         sum += propagate(workflows, r.send, p);
@@ -143,7 +143,7 @@ fn propagate(workflows: []const Workflow, wf_idx: WorkflowIndex, p0: PartRange) 
                         range.min = r.val;
                     },
                     .gt => {
-                        const range = &p[@intFromEnum(r.cat)];
+                        const range = &p[@backingInt(r.cat)];
                         const orig = range.*;
                         range.min = r.val + 1;
                         sum += propagate(workflows, r.send, p);

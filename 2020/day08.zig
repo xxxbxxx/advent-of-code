@@ -54,7 +54,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var prog_len: usize = 0;
 
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const fields = tools.match_pattern("{} {}", line) orelse unreachable;
             const opcode = fields[0].lit;
@@ -87,6 +87,24 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\nop +0
+        \\acc +1
+        \\jmp +4
+        \\acc +3
+        \\jmp -3
+        \\acc -99
+        \\acc +1
+        \\jmp -4
+        \\acc +6
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("5", res[0]);
+    try std.testing.expectEqualStrings("8", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day08.txt", run);

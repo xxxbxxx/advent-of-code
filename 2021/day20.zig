@@ -19,7 +19,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
 
     var map = Map{ .default_tile = '.' };
 
-    var it0 = std.mem.tokenize(u8, input, "\n");
+    var it0 = std.mem.tokenizeScalar(u8, input, '\n');
     const dico = it0.next().?;
     assert(dico.len == 512);
     // assert(dico[0] == '.'); ahahahahaahahah
@@ -56,17 +56,17 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             var popcount: u32 = 0;
             while (it.nextEx()) |sq| {
                 const key = 0 //
-                | @as(u9, @intFromBool((sq.up_left orelse cur.default_tile) != '.')) << 8 //
-                | @as(u9, @intFromBool((sq.up orelse cur.default_tile) != '.')) << 7 //
-                | @as(u9, @intFromBool((sq.up_right orelse cur.default_tile) != '.')) << 6 //
-                //
-                | @as(u9, @intFromBool((sq.left orelse cur.default_tile) != '.')) << 5 //
-                | @as(u9, @intFromBool(sq.t.* != '.')) << 4 //
-                | @as(u9, @intFromBool((sq.right orelse cur.default_tile) != '.')) << 3 //
-                //
-                | @as(u9, @intFromBool((sq.down_left orelse cur.default_tile) != '.')) << 2 //
-                | @as(u9, @intFromBool((sq.down orelse cur.default_tile) != '.')) << 1 //
-                | @as(u9, @intFromBool((sq.down_right orelse cur.default_tile) != '.')) << 0 //
+                    | (@as(u9, @intFromBool((sq.up_left orelse cur.default_tile) != '.')) << 8) //
+                    | (@as(u9, @intFromBool((sq.up orelse cur.default_tile) != '.')) << 7) //
+                    | (@as(u9, @intFromBool((sq.up_right orelse cur.default_tile) != '.')) << 6) //
+                    //
+                    | (@as(u9, @intFromBool((sq.left orelse cur.default_tile) != '.')) << 5) //
+                    | (@as(u9, @intFromBool(sq.t.* != '.')) << 4) //
+                    | (@as(u9, @intFromBool((sq.right orelse cur.default_tile) != '.')) << 3) //
+                    //
+                    | (@as(u9, @intFromBool((sq.down_left orelse cur.default_tile) != '.')) << 2) //
+                    | (@as(u9, @intFromBool((sq.down orelse cur.default_tile) != '.')) << 1) //
+                    | (@as(u9, @intFromBool((sq.down_right orelse cur.default_tile) != '.')) << 0) //
                 ;
 
                 next.set(sq.p, dico[key]);

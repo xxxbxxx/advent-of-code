@@ -321,8 +321,12 @@ pub fn main() anyerror!void {
     var res = Result{ .qe = 99999999999999, .s0 = 99 };
     bfs(agenda, &res);
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("res: {} \n", res);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

@@ -56,10 +56,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         bots: []Bot,
         largest_idx: usize,
     } = param: {
-        var bots = std.ArrayList(Bot).init(arena.allocator());
+        var bots = std.array_list.Managed(Bot).init(arena.allocator());
         var large_idx: usize = 0;
         var large_radius: u32 = 0;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("pos=<{},{},{}>, r={}", line)) |fields| {
                 const b = Bot{
@@ -91,8 +91,8 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const ans2 = ans: {
         //nb cet algo ne marche pas (bien du tout) si les sphres sont reparties de façon homogène (vu ue du coup il faut tout explorer en parallèle...)
         const global_size = 1024 * 1024 * 256; // à la louche, on pourrait examiner les données pour avoir la bbox précise
-        var workqueue = std.PriorityQueue(Cell, void, Cell.betterThan).init(allocator, {});
-        defer workqueue.deinit();
+        var workqueue: std.PriorityQueue(Cell, void, Cell.betterThan) = .empty;
+        defer workqueue.deinit(allocator);
 
         {
             var cell0 = Cell{
@@ -101,10 +101,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                 .population = undefined,
             };
             cell0.population = countBots(cell0.corner, cell0.size, param.bots);
-            try workqueue.add(cell0);
+            try workqueue.push(allocator, cell0);
         }
 
-        while (workqueue.removeOrNull()) |cell| {
+        while (workqueue.pop()) |cell| {
             //std.debug.print("examining {}...\n", .{cell});
             if (cell.size == 1) break :ans dist(zero3, cell.corner);
 
@@ -116,7 +116,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                 const z = (subcell_idx / 4) % 2;
                 const corner = Vec3{ .x = cell.corner.x + @as(i32, @intCast(x * step)), .y = cell.corner.y + @as(i32, @intCast(y * step)), .z = cell.corner.z + @as(i32, @intCast(z * step)) };
                 const count = countBots(corner, step, param.bots);
-                try workqueue.add(Cell{ .size = step, .corner = corner, .population = count });
+                try workqueue.push(allocator, Cell{ .size = step, .corner = corner, .population = count });
             }
         }
         unreachable;

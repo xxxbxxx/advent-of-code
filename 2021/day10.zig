@@ -15,7 +15,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         var scores_complete: [100]u64 = undefined;
         var scores_complete_len: usize = 0;
 
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         var stack: [128]u8 = undefined;
         stack[0] = 'X'; // canary
         var sp: u32 = 0;
@@ -61,12 +61,12 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
                 while (sp > 0) : (sp -= 1) {
                     pts = pts * 5 +
                         switch (stack[sp]) {
-                        ')' => @as(u32, 1),
-                        ']' => @as(u32, 2),
-                        '}' => @as(u32, 3),
-                        '>' => @as(u32, 4),
-                        else => unreachable,
-                    };
+                            ')' => @as(u32, 1),
+                            ']' => @as(u32, 2),
+                            '}' => @as(u32, 3),
+                            '>' => @as(u32, 4),
+                            else => unreachable,
+                        };
                 }
                 scores_complete[scores_complete_len] = pts;
                 scores_complete_len += 1;

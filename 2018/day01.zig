@@ -13,7 +13,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     var first = true;
     loop: while (true) {
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |line| {
             const val = try std.fmt.parseInt(i32, line, 10);
 

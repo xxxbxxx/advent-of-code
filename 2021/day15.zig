@@ -10,7 +10,7 @@ const assert = std.debug.assert;
 pub const main = tools.defaultMain("2021/day15.txt", run);
 
 fn computeLowestExitLevel(alloc: std.mem.Allocator, width: usize, height: usize, ctx: anytype, comptime getIndividualLevel: fn (self: @TypeOf(ctx), x: u32, y: u32) u8) !u32 {
-    const Step = packed struct {
+    const Step = bitpack struct {
         x: u16,
         y: u16,
         level: u16,
@@ -25,8 +25,8 @@ fn computeLowestExitLevel(alloc: std.mem.Allocator, width: usize, height: usize,
             return .eq;
         }
     };
-    var queue = std.PriorityDequeue(Step, void, Step.compare).init(alloc, {}); // dequeue way faster than queue
-    defer queue.deinit();
+    var queue: std.PriorityDequeue(Step, void, Step.compare) = .empty; // dequeue way faster than queue
+    defer queue.deinit(alloc);
 
     const acculevels = try alloc.alloc(u16, width * height);
     defer alloc.free(acculevels);
@@ -34,9 +34,9 @@ fn computeLowestExitLevel(alloc: std.mem.Allocator, width: usize, height: usize,
     //var best: u16 = 0x7FFF;  // useless, pas grand chose à élaguer
 
     // start point
-    try queue.add(Step{ .x = 0, .y = 0, .level = 0 });
+    try queue.push(alloc, Step{ .x = 0, .y = 0, .level = 0 });
 
-    while (queue.removeMinOrNull()) |step| {
+    while (queue.popMin()) |step| {
         //if (step.level >= best) continue;
         const x = step.x;
         const y = step.y;
@@ -49,28 +49,28 @@ fn computeLowestExitLevel(alloc: std.mem.Allocator, width: usize, height: usize,
             const l = step.level + getIndividualLevel(ctx, x - 1, y);
             if (l < acculevels[index - 1]) { // and (l < best)
                 acculevels[index - 1] = l + 1; // (+1 to make sure than when the step is popped from the queue it is not ignored)
-                try queue.add(Step{ .x = (x - 1), .y = (y + 0), .level = l });
+                try queue.push(alloc, Step{ .x = (x - 1), .y = (y + 0), .level = l });
             }
         }
         if (y > 0) {
             const l = step.level + getIndividualLevel(ctx, x, y - 1);
             if (l < acculevels[index - width]) { // and (l < best)
                 acculevels[index - width] = l + 1;
-                try queue.add(Step{ .x = (x + 0), .y = (y - 1), .level = l });
+                try queue.push(alloc, Step{ .x = (x + 0), .y = (y - 1), .level = l });
             }
         }
         if (x + 1 < width) {
             const l = step.level + getIndividualLevel(ctx, x + 1, y);
             if (l < acculevels[index + 1]) { // and (l < best)
                 acculevels[index + 1] = l + 1;
-                try queue.add(Step{ .x = (x + 1), .y = (y + 0), .level = l });
+                try queue.push(alloc, Step{ .x = (x + 1), .y = (y + 0), .level = l });
             }
         }
         if (y + 1 < height) {
             const l = step.level + getIndividualLevel(ctx, x, y + 1);
             if (l < acculevels[index + width]) { // and (l < best)
                 acculevels[index + width] = l + 1;
-                try queue.add(Step{ .x = (x + 0), .y = (y + 1), .level = l });
+                try queue.push(alloc, Step{ .x = (x + 0), .y = (y + 1), .level = l });
             }
         }
 

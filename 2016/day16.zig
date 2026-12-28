@@ -8,7 +8,9 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -33,11 +35,11 @@ pub fn main() anyerror!void {
             len = len + len + 1;
         }
 
-        //try stdout.print("disc=", .{});
+        //try stdout.print("disc=", .{}); try stdout.flush();
         //for (disc[0..len]) |d| {
-        //    try stdout.print("{}", .{d});
+        //    try stdout.print("{}", .{d}); try stdout.flush();
         //}
-        //try stdout.print("\n", .{});
+        //try stdout.print("\n", .{}); try stdout.flush();
     }
 
     // reduce checksum
@@ -51,9 +53,12 @@ pub fn main() anyerror!void {
         }
 
         try stdout.print("checksum=", .{});
+        try stdout.flush();
         for (disc[0..len]) |d| {
             try stdout.print("{}", .{d});
+            try stdout.flush();
         }
         try stdout.print("\n", .{});
+        try stdout.flush();
     }
 }

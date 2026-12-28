@@ -14,19 +14,19 @@ const Ray = struct { p: Vec2, dir: u3 };
 
 fn rayTrace(lightmap: *Map, map: *const Map, ray0: Ray, allocator: std.mem.Allocator) !void {
     const Rays = struct {
-        queue: std.ArrayList(Ray),
+        queue: std.array_list.Managed(Ray),
         bbox: tools.BBox,
         fn propagate(self: *@This(), p0: Vec2, dir: u3) void {
             const p1 = p0 + tools.Vec.cardinal4_dirs[dir];
             if (self.bbox.includes(p1)) self.queue.appendAssumeCapacity(.{ .p = p1, .dir = dir });
         }
     };
-    var rays: Rays = .{ .queue = std.ArrayList(Ray).init(allocator), .bbox = map.bbox };
+    var rays: Rays = .{ .queue = std.array_list.Managed(Ray).init(allocator), .bbox = map.bbox };
     defer rays.queue.deinit();
 
     try rays.queue.append(ray0);
 
-    while (rays.queue.popOrNull()) |ray| {
+    while (rays.queue.pop()) |ray| {
         {
             const dir_mask = @as(u8, 1) << ray.dir;
             const l = lightmap.get(ray.p) orelse 0;
@@ -102,9 +102,9 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
         for (&[_]struct { u3, u8, Vec2 }{ .{ right, 1, map.bbox.min }, .{ 1, left, map.bbox.max }, .{ down, 0, map.bbox.min }, .{ up, 0, map.bbox.max } }) |params| {
             const init_dir, const axis, const start = params;
-            var p = map.bbox.min;
-            p[1 - axis] = start[1 - axis];
-            while (p[axis] <= map.bbox.max[axis]) : (p[axis] += 1) {
+            var p: [2]i32 = map.bbox.min;
+            p[1 - axis] = @as([2]i32, start)[1 - axis];
+            while (p[axis] <= @as([2]i32, map.bbox.max)[axis]) : (p[axis] += 1) {
                 var lightmap: Map = .{ .default_tile = 0 };
                 try rayTrace(&lightmap, &map, .{ .p = p, .dir = init_dir }, allocator);
 

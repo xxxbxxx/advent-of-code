@@ -14,12 +14,12 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     //defer arena.deinit();
     //const allocator = arena.allocator();
 
-    const LanternFishList = std.ArrayList(u4);
+    const LanternFishList = std.array_list.Managed(u4);
     var list0 = LanternFishList.init(gpa);
     defer list0.deinit();
     {
         try list0.ensureTotalCapacity(input.len / 2);
-        var it = std.mem.tokenize(u8, input, ", \t\n\r");
+        var it = std.mem.tokenizeAny(u8, input, ", \t\n\r");
         while (it.next()) |num| {
             try list0.append(try std.fmt.parseInt(u4, num, 10));
         }

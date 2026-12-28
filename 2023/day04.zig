@@ -10,10 +10,10 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const cards = blk: {
-        var list = std.ArrayList(u8).init(arena);
+        var list = std.array_list.Managed(u8).init(arena);
         defer list.deinit();
 
-        var it = std.mem.tokenize(u8, input, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r\t");
         while (it.next()) |line| {
             const card = tools.match_pattern("Card {}: {} | {}", line) orelse continue;
             const card_num: u32 = @intCast(card[0].imm);
@@ -23,14 +23,14 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             assert(card_num == list.items.len + 1);
 
             var winning: u100 = 0;
-            var it2 = std.mem.tokenize(u8, winning_nums, " \n\r\t");
+            var it2 = std.mem.tokenizeAny(u8, winning_nums, " \n\r\t");
             while (it2.next()) |num| {
                 const v = std.fmt.parseInt(u7, num, 10) catch unreachable;
                 winning |= @as(u100, 1) << v;
             }
 
             var mine: u100 = 0;
-            it2 = std.mem.tokenize(u8, my_nums, " \n\r\t");
+            it2 = std.mem.tokenizeAny(u8, my_nums, " \n\r\t");
             while (it2.next()) |num| {
                 const v = std.fmt.parseInt(u7, num, 10) catch unreachable;
                 mine |= @as(u100, 1) << v;

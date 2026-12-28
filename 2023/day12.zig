@@ -12,16 +12,16 @@ pub fn run(text: String, allocator: std.mem.Allocator) ![2]String {
     const arena = arena_alloc.allocator();
 
     const patterns, const groups = blk: {
-        var pats = std.ArrayList(String).init(arena);
+        var pats = std.array_list.Managed(String).init(arena);
         defer pats.deinit();
-        var grps = std.ArrayList([]const u8).init(arena);
+        var grps = std.array_list.Managed([]const u8).init(arena);
         defer grps.deinit();
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
-            var it2 = std.mem.tokenize(u8, line, ", ");
+            var it2 = std.mem.tokenizeAny(u8, line, ", ");
             const pat = it2.next().?;
-            var group = std.ArrayList(u8).init(arena);
+            var group = std.array_list.Managed(u8).init(arena);
             defer group.deinit();
             while (it2.next()) |num| {
                 try group.append(try std.fmt.parseInt(u8, num, 10));
@@ -116,7 +116,8 @@ fn matches2(allocator: std.mem.Allocator, pat0: String, grp0: []const u8) u64 {
     };
 
     const Searcher = struct {
-        memo: std.HashMap(Key, u64, HashMapCtx, 80) = undefined,
+        allocator: std.mem.Allocator,
+        memo: std.HashMap(Key, u64, HashMapCtx, 80),
 
         fn matches(self: *@This(), pat: String, grp: []const u8, nb_needed: u32, nb_avail: u32, cur_grp: ?u8) u64 {
             if (pat.len == 0) return @intFromBool(grp.len == 0 and (cur_grp orelse 0) == 0);
@@ -150,7 +151,7 @@ fn matches2(allocator: std.mem.Allocator, pat0: String, grp0: []const u8) u64 {
                     } else {
                         const count_dot = self.matches(pat[0 .. pat.len - 1], grp, nb_needed, nb_avail, null);
                         const count_hash = self.matches(pat[0 .. pat.len - 1], grp[0 .. grp.len - 1], nb_needed - 1, nb_avail - 1, grp[grp.len - 1] - 1);
-                        self.memo.put(.{ pat, grp }, count_hash + count_dot) catch unreachable;
+                        self.memo.put(self.allocator, .{ pat, grp }, count_hash + count_dot) catch unreachable;
                         return count_hash + count_dot;
                     }
                 },
@@ -160,9 +161,10 @@ fn matches2(allocator: std.mem.Allocator, pat0: String, grp0: []const u8) u64 {
     };
 
     var search: Searcher = .{
-        .memo = std.HashMap(Key, u64, HashMapCtx, 80).init(allocator),
+        .allocator = allocator,
+        .memo = .empty,
     };
-    defer search.memo.deinit();
+    defer search.memo.deinit(allocator);
 
     const nb_needed = sum: {
         var s: u32 = 0;

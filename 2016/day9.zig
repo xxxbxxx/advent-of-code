@@ -44,16 +44,20 @@ fn compute_uncompressed_len(text: []const u8) usize {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day9.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day9.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const count = compute_uncompressed_len(text);
 
     try stdout.print("answer='{}'\n", .{count});
+    try stdout.flush();
 }

@@ -39,11 +39,7 @@ fn dostep(grid: Map) Map {
     return new;
 }
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
-    _ = stdout;
     const allocator = &std.heap.ArenaAllocator.init(std.heap.page_allocator).allocator;
-    const limit = 1 * 1024 * 1024 * 1024;
-    _ = limit;
 
     const text =
         \\ ..###

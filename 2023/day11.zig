@@ -17,7 +17,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const empty_lines, const empty_cols, const galaxies = input: {
         const lines = try arena.alloc(bool, @intCast(1 + map.bbox.max[1] - map.bbox.min[1]));
         const cols = try arena.alloc(bool, @intCast(1 + map.bbox.max[0] - map.bbox.min[0]));
-        var gals = std.ArrayList(Vec2).init(arena);
+        var gals = std.array_list.Managed(Vec2).init(arena);
         defer gals.deinit();
         @memset(lines, true);
         @memset(cols, true);

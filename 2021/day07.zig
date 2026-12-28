@@ -42,7 +42,7 @@ fn findBest(list: []i16, fuelcostFn: fn (u32) u32) u64 {
 
     // fontions en V : on est soit sur la partie \  soit sur la partie /...
     while (pos_left < pos_right) {
-        var mid = @divFloor(pos_left + pos_right, 2);
+        const mid = @divFloor(pos_left + pos_right, 2);
         const eval0 = computeTotalFuel(list, mid, fuelcostFn);
         const eval1 = computeTotalFuel(list, mid + 1, fuelcostFn);
         trace("[{}...{}]:  {} -> {},{}\n", .{ pos_left, pos_right, mid, eval0, eval1 });
@@ -60,11 +60,11 @@ fn findBest(list: []i16, fuelcostFn: fn (u32) u32) u64 {
 }
 
 pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const u8 {
-    var list0 = std.ArrayList(i16).init(gpa);
+    var list0 = std.array_list.Managed(i16).init(gpa);
     defer list0.deinit();
     {
         try list0.ensureTotalCapacity(input.len / 2);
-        var it = std.mem.tokenize(u8, input, ", \t\n\r");
+        var it = std.mem.tokenizeAny(u8, input, ", \t\n\r");
         while (it.next()) |num| {
             try list0.append(try std.fmt.parseInt(i16, num, 10));
         }
@@ -86,13 +86,13 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             m.* = list0.items[i];
         }
         cpu.boot(image);
-        _ = async cpu.run();
+        cpu.run();
         while (!cpu.is_halted()) {
             switch (cpu.io_mode) {
                 .input => unreachable,
                 .output => trace("{c}", .{@as(u8, @intCast(cpu.io_port))}), // "Ceci n'est pas une intcode program"
             }
-            resume cpu.io_runframe;
+            cpu.run();
         }
     }
 

@@ -9,14 +9,17 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day10.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day10.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Dest = union(enum) {
@@ -29,10 +32,10 @@ pub fn main() anyerror!void {
         hi: ?Dest = null,
     };
 
-    var bots = [1]Bot{.{}} ** 250;
+    var bots: [250]Bot = @splat(.{});
     var bot_count: u32 = 0;
     {
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         while (it.next()) |line| {
             const parse = tools.match_pattern;
             if (parse("value {} goes to bot {}", line)) |vals| {
@@ -88,6 +91,7 @@ pub fn main() anyerror!void {
                     const vhi = if (v0 >= v1) v0 else v1;
                     if (vlow == 17 and vhi == 61)
                         try stdout.print("bot n°{} is doing the compare\n", .{ibot});
+                    try stdout.flush();
 
                     switch (bot.low.?) {
                         .output => |o| {
@@ -129,4 +133,5 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("outputs[{}, {}, {}] = {}\n", .{ outputs[0], outputs[1], outputs[2], outputs[0] * outputs[1] * outputs[2] });
+    try stdout.flush();
 }

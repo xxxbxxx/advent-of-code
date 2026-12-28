@@ -13,11 +13,11 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     var grid_list: []Grid = undefined;
     var number_list: []u8 = undefined;
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         if (it.next()) |line| { // first line
-            var list = std.ArrayList(u8).init(allocator);
+            var list = std.array_list.Managed(u8).init(allocator);
 
-            var it_num = std.mem.split(u8, line, ",");
+            var it_num = std.mem.splitScalar(u8, line, ',');
             while (it_num.next()) |txt| {
                 const n = try std.fmt.parseInt(u8, txt, 10);
                 assert(std.mem.indexOfScalar(u8, list.items, n) == null); // pas de répétitions!
@@ -28,11 +28,11 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
             //std.debug.print("numbers={d}\n", .{number_list});
         }
 
-        var grids = std.ArrayList(Grid).init(allocator);
+        var grids = std.array_list.Managed(Grid).init(allocator);
         var cur_grid: Grid = undefined;
         var i: u32 = 0;
         while (it.next()) |line| {
-            var it_num = std.mem.tokenize(u8, line, " \t\n\r");
+            var it_num = std.mem.tokenizeAny(u8, line, " \t\n\r");
             while (it_num.next()) |txt| {
                 cur_grid[i] = try std.fmt.parseInt(u8, txt, 10);
                 i += 1;

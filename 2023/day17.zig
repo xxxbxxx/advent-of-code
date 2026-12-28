@@ -28,21 +28,21 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             return std.math.order(da, db);
         }
     };
-    var agenda = std.PriorityQueue(State, Vec2, State.lessThan).init(allocator, goal);
-    defer agenda.deinit();
-    var visited = std.AutoHashMap(struct { Vec2, Vec2, u32 }, u32).init(allocator);
-    defer visited.deinit();
+    var agenda: std.PriorityQueue(State, Vec2, State.lessThan) = .empty;
+    defer agenda.deinit(allocator);
+    var visited: std.AutoHashMap(struct { Vec2, Vec2, u32 }, u32) = .empty;
+    defer visited.deinit(allocator);
 
     const ans1 = ans: {
-        try agenda.add(State{ .pos = start, .dir = .{ 1, 0 }, .total_loss = 0, .consecutive = 0 });
-        try agenda.add(State{ .pos = start, .dir = .{ 0, 1 }, .total_loss = 0, .consecutive = 0 });
+        try agenda.push(allocator, State{ .pos = start, .dir = .{ 1, 0 }, .total_loss = 0, .consecutive = 0 });
+        try agenda.push(allocator, State{ .pos = start, .dir = .{ 0, 1 }, .total_loss = 0, .consecutive = 0 });
 
-        while (agenda.removeOrNull()) |s| {
+        while (agenda.pop()) |s| {
             if (@reduce(.And, s.pos == goal)) break :ans s.total_loss;
             if (visited.get(.{ s.pos, s.dir, s.consecutive })) |value| {
                 if (value <= s.total_loss) continue;
             }
-            try visited.put(.{ s.pos, s.dir, s.consecutive }, s.total_loss);
+            try visited.put(allocator, .{ s.pos, s.dir, s.consecutive }, s.total_loss);
 
             //std.debug.print("pop state:{}\n", .{s});
             const dir_straight: Vec2 = s.dir;
@@ -54,7 +54,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                     if (map.get(p1)) |loss| {
                         const s1: State = .{ .pos = p1, .dir = step[0], .total_loss = s.total_loss + (loss - '0'), .consecutive = step[1] };
                         //std.debug.print("push state:{}\n", .{s1});
-                        try agenda.add(s1);
+                        try agenda.push(allocator, s1);
                     }
                 }
             }
@@ -62,13 +62,13 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         unreachable;
     };
 
-    agenda.len = 0;
+    agenda.clearRetainingCapacity();
     visited.clearRetainingCapacity();
     const ans2 = ans: {
-        try agenda.add(State{ .pos = start, .dir = .{ 1, 0 }, .total_loss = 0, .consecutive = 0 });
-        try agenda.add(State{ .pos = start, .dir = .{ 0, 1 }, .total_loss = 0, .consecutive = 0 });
+        try agenda.push(allocator, State{ .pos = start, .dir = .{ 1, 0 }, .total_loss = 0, .consecutive = 0 });
+        try agenda.push(allocator, State{ .pos = start, .dir = .{ 0, 1 }, .total_loss = 0, .consecutive = 0 });
 
-        while (agenda.removeOrNull()) |s| {
+        while (agenda.pop()) |s| {
             if (@reduce(.And, s.pos == goal)) {
                 if (s.consecutive >= 4) break :ans s.total_loss;
                 continue;
@@ -77,7 +77,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             if (visited.get(.{ s.pos, s.dir, s.consecutive })) |value| {
                 if (value <= s.total_loss) continue;
             }
-            try visited.put(.{ s.pos, s.dir, s.consecutive }, s.total_loss);
+            try visited.put(allocator, .{ s.pos, s.dir, s.consecutive }, s.total_loss);
 
             const dir_straight: Vec2 = s.dir;
             const dir_left: Vec2 = .{ -s.dir[1], s.dir[0] };
@@ -96,7 +96,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                         if (value <= l) continue;
                     }
 
-                    try agenda.add(.{ .pos = p1, .dir = step[0], .total_loss = l, .consecutive = step[1] });
+                    try agenda.push(allocator, .{ .pos = p1, .dir = step[0], .total_loss = l, .consecutive = step[1] });
                 }
             }
         }

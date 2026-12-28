@@ -3,6 +3,10 @@ const assert = std.debug.assert;
 const tools = @import("tools");
 const tracy = tools.tracy;
 
+pub const std_options: std.Options = .{
+    .networking = false,
+};
+
 const RunFn = *const fn (input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]const u8;
 
 // @import(name);  -> marche pas. doit être un "string litteral"
@@ -63,22 +67,23 @@ test {
     _ = @import("day25.zig");
 }
 
-pub fn main() !void {
-    const stdout = std.io.getStdOut().writer();
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const io = init.io;
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
 
     for (alldays, 0..) |it, day| {
         var buf: [50]u8 = undefined;
-        const day_name = try std.fmt.bufPrintZ(&buf, "Day {d:0>2}", .{day + 1});
+        const day_name = try std.fmt.bufPrintSentinel(&buf, "Day {d:0>2}", .{day + 1}, 0);
         const zone = tracy.traceEx(@src(), .{ .name = day_name });
         defer zone.end();
 
-        const answer = try it.runFn(it.input, allocator);
-        defer allocator.free(answer[0]);
-        defer allocator.free(answer[1]);
+        const answer = try it.runFn(it.input, gpa);
+        defer gpa.free(answer[0]);
+        defer gpa.free(answer[1]);
 
         try stdout.print("{s}:\n", .{day_name});
         for (answer, 0..) |ans, i| {
@@ -89,5 +94,6 @@ pub fn main() !void {
                 try stdout.print("\tPART {d}: {s}\n", .{ i + 1, ans });
             }
         }
+        try stdout.flush();
     }
 }

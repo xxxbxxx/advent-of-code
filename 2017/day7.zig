@@ -9,13 +9,16 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day7.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day7.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const Node = struct {
@@ -30,13 +33,13 @@ pub fn main() anyerror!void {
     defer nodes.deinit();
 
     {
-        var it = std.mem.split(u8, text, "\n");
+        var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |line0| {
             const line = std.mem.trim(u8, line0, " \n\t\r");
             if (line.len == 0) continue;
 
             var node: Node = undefined;
-            var it2 = std.mem.tokenize(u8, line, "()->, \t");
+            var it2 = std.mem.tokenizeAny(u8, line, "()->, \t");
             const name = it2.next() orelse unreachable;
             node.weight = std.fmt.parseInt(u32, it2.next() orelse unreachable, 10) catch unreachable;
             node.weigth_rec = node.weight;
@@ -88,6 +91,7 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("root={}\n", .{root});
+    try stdout.flush();
 
     const Local = struct {
         fn find_unbalanced(_nodes: anytype, name: []const u8) void {

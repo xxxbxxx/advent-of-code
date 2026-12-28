@@ -11,8 +11,11 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 
 const Computer = tools.IntCode_Computer;
 
-pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
@@ -69,20 +72,20 @@ pub fn main() anyerror!void {
     };
     defer allocator.free(cpu.memory);
 
-    var chrono = try std.time.Timer.start();
     const runs = 3;
-    for (tests) |*t| {
+    for (&tests) |*t| {
         try stdout.print("benching '{s}'...\n", .{t.name});
+        try stdout.flush();
 
-        _ = chrono.lap();
         var bestlap: u64 = 1000000000000;
         var ilap: u32 = 0;
         while (ilap < runs) : (ilap += 1) {
             var in: usize = 0;
             var out: usize = 0;
+            const t0 = std.Io.Timestamp.now(io, .awake);
             cpu.boot(t.boot_image);
             trace("starting {s}\n", .{cpu.name});
-            _ = async cpu.run();
+            cpu.run();
 
             while (!cpu.is_halted()) {
                 if (cpu.io_mode == .input) {
@@ -97,9 +100,9 @@ pub fn main() anyerror!void {
                     out += 1;
                 }
                 trace("resuming {s}\n", .{cpu.name});
-                resume cpu.io_runframe;
+                cpu.run();
             }
-            const lap = chrono.lap();
+            const lap: u64 = @intCast(std.Io.Timestamp.durationTo(t0, std.Io.Timestamp.now(io, .awake)).nanoseconds);
             if (lap < bestlap)
                 bestlap = lap;
         }
@@ -110,5 +113,6 @@ pub fn main() anyerror!void {
         } else {
             try stdout.print("...ok. {}µs\n", .{microsec});
         }
+        try stdout.flush();
     }
 }

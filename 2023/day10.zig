@@ -44,11 +44,11 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         pipeloop.set(start, 0);
 
         var agenda_buf: [2]Vec2 = undefined; // il y a les deux directions à parcourir depuis le départ, mais après c'est linéaire il n'y a jamais de backtracking
-        var agenda = std.ArrayListUnmanaged(Vec2).initBuffer(&agenda_buf);
+        var agenda: std.ArrayList(Vec2) = .initBuffer(&agenda_buf);
         agenda.appendAssumeCapacity(start);
 
         while (agenda.items.len > 0) {
-            const p = agenda.pop();
+            const p = agenda.pop().?;
             const t0 = map.at(p);
             const d = pipeloop.at(p);
 

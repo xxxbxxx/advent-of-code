@@ -29,52 +29,52 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const arena = arena_alloc.allocator();
 
     const modules, const names = input: {
-        var mods = std.StringArrayHashMap(struct { Module, u8 }).init(allocator);
-        defer mods.deinit();
-        try mods.put("broadcaster", .{ .{ .none = {} }, 0 }); // at index zero
+        var mods: std.array_hash_map.String(struct { Module, u8 }) = .empty;
+        defer mods.deinit(allocator);
+        try mods.put(allocator, "broadcaster", .{ .{ .none = {} }, 0 }); // at index zero
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("broadcaster -> {}", line)) |vals| {
-                var conns = std.ArrayList(Connection).init(arena);
+                var conns = std.array_list.Managed(Connection).init(arena);
                 defer conns.deinit();
-                var it2 = std.mem.tokenize(u8, vals[0].lit, ", ");
+                var it2 = std.mem.tokenizeAny(u8, vals[0].lit, ", ");
                 while (it2.next()) |name| {
-                    const m = try mods.getOrPut(name);
+                    const m = try mods.getOrPut(allocator, name);
                     if (!m.found_existing) m.value_ptr.* = .{ .{ .none = {} }, 0 };
                     try conns.append(.{ .module = @intCast(m.index), .port = m.value_ptr[1] });
                     m.value_ptr[1] += 1;
                 }
 
-                const m = try mods.getOrPut("broadcaster");
+                const m = try mods.getOrPut(allocator, "broadcaster");
                 assert(m.found_existing);
                 m.value_ptr[0] = .{ .broadcaster = .{ .conns = try conns.toOwnedSlice() } };
             } else if (tools.match_pattern("%{} -> {}", line)) |vals| {
-                var conns = std.ArrayList(Connection).init(arena);
+                var conns = std.array_list.Managed(Connection).init(arena);
                 defer conns.deinit();
-                var it2 = std.mem.tokenize(u8, vals[1].lit, ", ");
+                var it2 = std.mem.tokenizeAny(u8, vals[1].lit, ", ");
                 while (it2.next()) |name| {
-                    const m = try mods.getOrPut(name);
+                    const m = try mods.getOrPut(allocator, name);
                     if (!m.found_existing) m.value_ptr.* = .{ .{ .none = {} }, 0 };
                     try conns.append(.{ .module = @intCast(m.index), .port = m.value_ptr[1] });
                     m.value_ptr[1] += 1;
                 }
 
-                const m = try mods.getOrPut(vals[0].lit);
+                const m = try mods.getOrPut(allocator, vals[0].lit);
                 if (!m.found_existing) m.value_ptr[1] = 0;
                 m.value_ptr[0] = .{ .flipflop = .{ .state = false, .conns = try conns.toOwnedSlice() } };
             } else if (tools.match_pattern("&{} -> {}", line)) |vals| {
-                var conns = std.ArrayList(Connection).init(arena);
+                var conns = std.array_list.Managed(Connection).init(arena);
                 defer conns.deinit();
-                var it2 = std.mem.tokenize(u8, vals[1].lit, ", ");
+                var it2 = std.mem.tokenizeAny(u8, vals[1].lit, ", ");
                 while (it2.next()) |name| {
-                    const m = try mods.getOrPut(name);
+                    const m = try mods.getOrPut(allocator, name);
                     if (!m.found_existing) m.value_ptr.* = .{ .{ .none = {} }, 0 };
                     try conns.append(.{ .module = @intCast(m.index), .port = m.value_ptr[1] });
                     m.value_ptr[1] += 1;
                 }
 
-                const m = try mods.getOrPut(vals[0].lit);
+                const m = try mods.getOrPut(allocator, vals[0].lit);
                 if (!m.found_existing) m.value_ptr[1] = 0;
                 m.value_ptr[0] = .{ .conjunction = .{ .inputs = &[0]bool{}, .conns = try conns.toOwnedSlice() } };
             } else unreachable;
@@ -91,9 +91,9 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
         }
 
-        var all_names = std.StringArrayHashMap(void).init(arena);
+        var all_names: std.array_hash_map.String(void) = .empty;
         for (mods.keys()) |k| {
-            try all_names.put(k, {});
+            try all_names.put(arena, k, {});
         }
 
         break :input .{ list, all_names };
@@ -115,7 +115,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
         var lo_count: u64 = 0;
         var hi_count: u64 = 0;
-        var signals = std.ArrayList(struct { Connection, bool }).init(allocator);
+        var signals = std.array_list.Managed(struct { Connection, bool }).init(allocator);
         defer signals.deinit();
         for (0..1000) |_| {
             try signals.append(.{ .{ .module = 0, .port = 0 }, false });
@@ -199,7 +199,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         defer allocator.free(history_counters_to_df);
         for (history_counters_to_df, 0..) |*it, i| it.* = pool[modules_count * i .. modules_count * (1 + i)];
 
-        var signals = std.ArrayList(struct { Connection, bool }).init(allocator);
+        var signals = std.array_list.Managed(struct { Connection, bool }).init(allocator);
         defer signals.deinit();
         var pulses: usize = 0;
 

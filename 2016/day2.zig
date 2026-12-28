@@ -15,13 +15,16 @@ fn addsat(a: u3, range: u3, d: i32) u3 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day2.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day2.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     const V = struct {
@@ -30,7 +33,7 @@ pub fn main() anyerror!void {
     };
     const r = [_]u3{ 0, 1, 2, 1, 0 };
     var p = V{ .x = 0, .y = 2 };
-    var it = std.mem.tokenize(u8, text, "\n");
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
     while (it.next()) |line| {
         for (line) |c| {
             switch (c) {
@@ -42,6 +45,7 @@ pub fn main() anyerror!void {
             }
         }
         try stdout.print("pos= {}  d= {}\n", .{ p, 1 + @as(u32, p.x) + 3 * @as(u32, p.y) });
+        try stdout.flush();
     }
 
     //    return error.SolutionNotFound;

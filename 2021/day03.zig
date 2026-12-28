@@ -52,10 +52,10 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         const nums = try allocator.alloc(u16, line_count);
         const digs = try allocator.alloc(@Vector(16, u1), line_count);
 
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         var l: u32 = 0;
         while (it.next()) |line| : (l += 1) {
-            var val: @Vector(16, u1) = @splat(0);
+            var val: [16]u1 = @splat(0);
             var num: u16 = 0;
             for (line, 0..) |c, i| {
                 val[i] = @intFromBool(c == '1');

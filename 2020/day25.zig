@@ -35,11 +35,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
 
-    _ = input_text;
-    //const card_pubkey = 5764801;
-    //const door_pubkey = 17807724;
-    const card_pubkey = 8458505;
-    const door_pubkey = 16050997;
+    // Parse les deux clés publiques (une par ligne).
+    var lines = std.mem.tokenizeAny(u8, input_text, "\n\r");
+    const card_pubkey = try std.fmt.parseInt(u32, lines.next() orelse return error.UnsupportedInput, 10);
+    const door_pubkey = try std.fmt.parseInt(u32, lines.next() orelse return error.UnsupportedInput, 10);
 
     //if (false) { // implem bête et directe de l'énoncé
     //    const subj = 7;
@@ -91,4 +90,15 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     };
 }
 
-pub const main = tools.defaultMain("", run);
+test "day25 AoC example" {
+    const res = try run(
+        \\5764801
+        \\17807724
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("14897079", res[0]);
+    try std.testing.expectEqualStrings("gratis!", res[1]);
+}
+
+pub const main = tools.defaultMain("2020/input_day25.txt", run);

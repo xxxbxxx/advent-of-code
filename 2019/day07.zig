@@ -14,7 +14,7 @@ const Computer = tools.IntCode_Computer;
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const int_count = blk: {
         var int_count: usize = 0;
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         while (it.next()) |_| int_count += 1;
         break :blk int_count;
     };
@@ -22,7 +22,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |n_text| : (i += 1) {
             const trimmed = std.mem.trim(u8, n_text, " \n\r\t");
@@ -34,14 +34,14 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         Computer.disassemble(boot_image);
 
     const names = [_][]const u8{ "Amp A", "Amp B", "Amp C", "Amp D", "Amp E" };
-    const computers: [5]Computer = undefined;
-    for (computers, 0..) |*c, i| {
+    var computers: [5]Computer = undefined;
+    for (&computers, 0..) |*c, i| {
         c.* = Computer{
             .name = names[i],
             .memory = try allocator.alloc(Computer.Data, int_count),
         };
     }
-    defer for (computers) |c| {
+    defer for (&computers) |*c| {
         allocator.free(c.memory);
     };
 
@@ -53,30 +53,30 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         while (it.next(&buf)) |phases| {
             var bus: Computer.Data = 0;
 
-            for (computers, 0..) |*c, i| {
+            for (&computers, 0..) |*c, i| {
                 c.boot(boot_image);
 
                 // input the phase:
                 trace("starting {}\n", .{c.name});
-                _ = async c.run();
+                c.run();
 
                 assert(!c.is_halted() and c.io_mode == .input);
                 c.io_port = phases[i];
                 trace("wrting input to {} = {}\n", .{ c.name, c.io_port });
                 trace("resuming {}\n", .{c.name});
-                resume c.io_runframe;
+                c.run();
 
                 assert(!c.is_halted() and c.io_mode == .input);
                 c.io_port = bus;
                 trace("wrting input to {} = {}\n", .{ c.name, c.io_port });
                 trace("resuming {}\n", .{c.name});
-                resume c.io_runframe;
+                c.run();
 
                 assert(!c.is_halted() and c.io_mode == .output);
                 bus = c.io_port;
                 trace("copying output from {} = {}\n", .{ c.name, c.io_port });
                 trace("resuming {}\n", .{c.name});
-                resume c.io_runframe;
+                c.run();
 
                 assert(c.is_halted());
             }
@@ -93,32 +93,32 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         var buf: [5]Computer.Data = undefined;
         var it = tools.generate_permutations(Computer.Data, &[_]Computer.Data{ 9, 8, 7, 6, 5 });
         while (it.next(&buf)) |phases| {
-            for (computers, 0..) |*c, i| {
+            for (&computers, 0..) |*c, i| {
                 c.boot(boot_image);
 
                 // input the phase:
                 trace("starting {}\n", .{c.name});
-                _ = async c.run();
+                c.run();
                 assert(!c.is_halted() and c.io_mode == .input);
 
                 c.io_port = phases[i];
                 trace("wrting input to {} = {}\n", .{ c.name, c.io_port });
                 trace("resuming {}\n", .{c.name});
-                resume c.io_runframe;
+                c.run();
             }
 
             const output = blk: {
                 var bus: Computer.Data = 0;
                 var halted = false;
                 while (!halted) {
-                    for (computers, 0..) |*c, i| {
+                    for (&computers, 0..) |*c, i| {
                         if (c.io_mode == .input) {
                             c.io_port = bus;
                             trace("wrting input to {} = {}\n", .{ c.name, c.io_port });
                         }
 
                         trace("resuming {}\n", .{c.name});
-                        resume c.io_runframe;
+                        c.run();
 
                         if (c.is_halted()) {
                             assert(halted or i == 0); // everybody should stop at the same time.

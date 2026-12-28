@@ -15,7 +15,7 @@ const Map = tools.Map(u8, 10, 10, false);
 pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const u8 {
     const init = blk: {
         var map = Map{ .default_tile = 0 };
-        var it = std.mem.tokenize(u8, input, "\n");
+        var it = std.mem.tokenizeScalar(u8, input, '\n');
         var p = Vec2{ 0, 0 };
         while (it.next()) |line| : (p += Vec2{ 0, 1 }) {
             map.setLine(p, std.mem.trim(u8, line, " \t\r\n"));

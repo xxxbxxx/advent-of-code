@@ -13,7 +13,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     map.fill('.', null);
 
     {
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("x={}, y={}..{}", line)) |fields| {
                 const x = @as(i32, @intCast(fields[0].imm));

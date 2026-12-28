@@ -62,7 +62,7 @@ fn computeTransormedBorders(in: *Map) void {
     for (Vec2.all_tranfos) |t| {
         var buf: [stride * height]u8 = undefined;
         const m = transform(in.*, t, &buf);
-        borders[@intFromEnum(t)] = extractBorders(m.map);
+        borders[@backingInt(t)] = extractBorders(m.map);
     }
 
     var canon: [4]Border = undefined;
@@ -100,12 +100,12 @@ fn bigPosFromIndex(idx: usize, big_stride: usize) Vec2 {
 fn checkValid(s: State, maps: []const Map) bool {
     const big_stride = std.math.sqrt(maps.len);
 
-    var borders_mem = [_][4]Border{.{ 0, 0, 0, 0 }} ** (16 * 16);
+    var borders_mem: [16 * 16][4]Border = @splat(.{ 0, 0, 0, 0 });
     var borders = borders_mem[0 .. big_stride * big_stride];
     for (s.list[0..s.placed], 0..) |it, i| {
         const p = bigPosFromIndex(i, big_stride);
         assert(p.y >= 0 and p.y < big_stride and p.x >= 0 and p.x < big_stride);
-        borders[@as(usize, @intCast(p.x)) + @as(usize, @intCast(p.y)) * big_stride] = maps[it.map_idx].borders.?.transformed[@intFromEnum(it.t)];
+        borders[@as(usize, @intCast(p.x)) + @as(usize, @intCast(p.y)) * big_stride] = maps[it.map_idx].borders.?.transformed[@backingInt(it.t)];
     }
 
     for (borders[0 .. big_stride * big_stride], 0..) |b, i| {
@@ -161,10 +161,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         maps: []const Map,
         big_stride: usize,
     } = blk: {
-        var maps = std.ArrayList(Map).init(arena.allocator());
+        var maps = std.array_list.Managed(Map).init(arena.allocator());
 
         var ident: ?u32 = null;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("Tile {}:", line)) |fields| {
                 ident = @intCast(fields[0].imm);
@@ -204,7 +204,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         }
         for (occurences) |it| assert(it <= 2); // pff en fait il n'y a pas d'ambiguités...
 
-        var corners = std.ArrayList(u8).init(arena.allocator());
+        var corners = std.array_list.Managed(u8).init(arena.allocator());
         for (param.maps, 0..) |m, i| {
             var uniq: u32 = 0;
             for (m.borders.?.canon) |b| uniq += @intFromBool(occurences[b] == 1);
@@ -328,6 +328,122 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test "day20 AoC example" {
+    const res = try run(
+        \\Tile 2311:
+        \\..##.#..#.
+        \\##..#.....
+        \\#...##..#.
+        \\####.#...#
+        \\##.##.###.
+        \\##...#.###
+        \\.#.#.#..##
+        \\..#....#..
+        \\###...#.#.
+        \\..###..###
+        \\
+        \\Tile 1951:
+        \\#.##...##.
+        \\#.####...#
+        \\.....#..##
+        \\#...######
+        \\.##.#....#
+        \\.###.#####
+        \\###.##.##.
+        \\.###....#.
+        \\..#.#..#.#
+        \\#...##.#..
+        \\
+        \\Tile 1171:
+        \\####...##.
+        \\#..##.#..#
+        \\##.#..#.#.
+        \\.###.####.
+        \\..###.####
+        \\.##....##.
+        \\.#...####.
+        \\#.##.####.
+        \\####..#...
+        \\.....##...
+        \\
+        \\Tile 1427:
+        \\###.##.#..
+        \\.#..#.##..
+        \\.#.##.#..#
+        \\#.#.#.##.#
+        \\....#...##
+        \\...##..##.
+        \\...#.#####
+        \\.#.####.#.
+        \\..#..###.#
+        \\..##.#..#.
+        \\
+        \\Tile 1489:
+        \\##.#.#....
+        \\..##...#..
+        \\.##..##...
+        \\..#...#...
+        \\#####...#.
+        \\#..#.#.#.#
+        \\...#.#.#..
+        \\##.#...##.
+        \\..##.##.##
+        \\###.##.#..
+        \\
+        \\Tile 2473:
+        \\#....####.
+        \\#..#.##...
+        \\#.##..#...
+        \\######.#.#
+        \\.#...#.#.#
+        \\.#########
+        \\.###.#..#.
+        \\########.#
+        \\##...##.#.
+        \\..###.#.#.
+        \\
+        \\Tile 2971:
+        \\..#.#....#
+        \\#...###...
+        \\#.#.###...
+        \\##.##..#..
+        \\.#####..##
+        \\.#..####.#
+        \\#..#.#..#.
+        \\..####.###
+        \\..#.#.###.
+        \\...#.#.#.#
+        \\
+        \\Tile 2729:
+        \\...#.#.#.#
+        \\####.#....
+        \\..#.#.....
+        \\....#..#.#
+        \\.##..##.#.
+        \\.#.####...
+        \\####.#.#..
+        \\##.####...
+        \\##..#.##..
+        \\#.##...##.
+        \\
+        \\Tile 3079:
+        \\#.#.#####.
+        \\.#..######
+        \\..#.......
+        \\######....
+        \\####.#..#.
+        \\.#...#.##.
+        \\#.#####.##
+        \\..#.###...
+        \\..#.......
+        \\..#.###...
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("20899048083289", res[0]);
+    try std.testing.expectEqualStrings("273", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day20.txt", run);

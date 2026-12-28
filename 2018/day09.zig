@@ -9,7 +9,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     //const input = "10 players; last marble is worth 1618 points";
     //const input = "21 players; last marble is worth 6111 points";
     const params: struct { nb_players: u32, nb_marbles: u32 } = blk: {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         const fields = tools.match_pattern("{} players; last marble is worth {} points", it.next().?) orelse unreachable;
         break :blk .{
             .nb_players = @as(u32, @intCast(fields[0].imm)),
@@ -28,7 +28,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         defer circle2.deinit();
         try circle2.pushHead(0);
 
-        var circle = std.ArrayList(u32).init(allocator);
+        var circle = std.array_list.Managed(u32).init(allocator);
         defer circle.deinit();
         try circle.ensureTotalCapacity(params.nb_marbles);
         try circle.append(0);
@@ -126,20 +126,21 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var debug_allocator: std.heap.DebugAllocator(.{}) = .init;
+    defer _ = debug_allocator.deinit();
+    const gpa = debug_allocator.allocator();
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
+    const io = std.Io.Threaded.global_single_threaded.io();
 
-    //const limit = 1 * 1024 * 1024 * 1024;
-    //const text = try std.fs.cwd().readFileAlloc(allocator, "2018/input_day08.txt", limit);
-    //defer allocator.free(text);
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: std.Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
     const text = "473 players; last marble is worth 70904 points";
 
-    const ans = try run(text, allocator);
-    defer allocator.free(ans[0]);
-    defer allocator.free(ans[1]);
+    const ans = try run(text, gpa);
+    defer gpa.free(ans[0]);
+    defer gpa.free(ans[1]);
 
     try stdout.print("PART 1: {s}\nPART 2: {s}\n", .{ ans[0], ans[1] });
+    try stdout.flush();
 }

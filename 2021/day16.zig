@@ -96,9 +96,9 @@ const Packet = struct { // "packed"  -> zig crash  "Assertion failed at zig/src/
 
 /// returns parsed packet index in the packet_tree
 const ParseError = std.mem.Allocator.Error || error{ UnsupportedInput, UnexpectedEOS };
-fn parse(stream: *BitStream, packet_tree: *std.ArrayList(Packet), indexes_table: *std.ArrayList(TreeIndex)) ParseError!TreeIndex {
+fn parse(stream: *BitStream, packet_tree: *std.array_list.Managed(Packet), indexes_table: *std.array_list.Managed(TreeIndex)) ParseError!TreeIndex {
     const version = try stream.read3();
-    const type_id = @as(TypeId, @enumFromInt(try stream.read3()));
+    const type_id = @as(TypeId, @fromBackingInt(try stream.read3()));
     switch (type_id) {
         .litteral => {
             var lit: u64 = 0;
@@ -111,7 +111,8 @@ fn parse(stream: *BitStream, packet_tree: *std.ArrayList(Packet), indexes_table:
             return @as(TreeIndex, @intCast(packet_tree.items.len - 1));
         },
         else => {
-            var children = std.BoundedArray(TreeIndex, 128).init(0) catch unreachable; // TODO: is there copy elision?
+            var buf: [128]TreeIndex = undefined;
+            var children = std.ArrayList(TreeIndex).initBuffer(&buf);
 
             const mode = try stream.read1();
             if (mode == 0) { // mode "len"
@@ -119,35 +120,35 @@ fn parse(stream: *BitStream, packet_tree: *std.ArrayList(Packet), indexes_table:
                 const startbit = stream.curBit();
                 while (stream.curBit() < startbit + bitlen) {
                     const idx = try parse(stream, packet_tree, indexes_table);
-                    children.append(idx) catch return error.UnsupportedInput;
+                    children.appendBounded(idx) catch return error.UnsupportedInput;
                 }
             } else { // mode "count"
                 const count = try stream.read11();
                 var i: u32 = 0;
                 while (i < count) : (i += 1) {
                     const idx = try parse(stream, packet_tree, indexes_table);
-                    children.append(idx) catch return error.UnsupportedInput;
+                    children.appendBounded(idx) catch return error.UnsupportedInput;
                 }
             }
 
-            if (children.len == 0) return error.UnsupportedInput; // sinon les operteurs sont pas très bien définis.
+            if (children.items.len == 0) return error.UnsupportedInput; // sinon les operteurs sont pas très bien définis.
             switch (type_id) {
                 .litteral => unreachable,
                 .gt, .lt, .eq => {
-                    if (children.len != 2) return error.UnsupportedInput;
+                    if (children.items.len != 2) return error.UnsupportedInput;
                     try packet_tree.append(Packet{
                         .version = version,
                         .type_id = type_id,
-                        .payload = .{ .pair = .{ .idx = .{ children.buffer[0], children.buffer[1] } } },
+                        .payload = .{ .pair = .{ .idx = .{ children.items[0], children.items[1] } } },
                     });
                 },
                 else => {
                     const first = indexes_table.items.len;
-                    try indexes_table.appendSlice(children.slice());
+                    try indexes_table.appendSlice(children.items);
                     try packet_tree.append(Packet{
                         .version = version,
                         .type_id = type_id,
-                        .payload = .{ .list = .{ .len = @as(u16, @intCast(children.len)), .entry_in_indexes_table = @as(u16, @intCast(first)) } },
+                        .payload = .{ .list = .{ .len = @as(u16, @intCast(children.items.len)), .entry_in_indexes_table = @as(u16, @intCast(first)) } },
                     });
                 },
             }
@@ -234,9 +235,9 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
 
     var stream = BitStream{ .hexdata = input };
 
-    var packet_tree = std.ArrayList(Packet).init(gpa);
+    var packet_tree = std.array_list.Managed(Packet).init(gpa);
     defer packet_tree.deinit();
-    var indexes_table = std.ArrayList(u16).init(gpa);
+    var indexes_table = std.array_list.Managed(u16).init(gpa);
     defer indexes_table.deinit();
 
     const root = try parse(&stream, &packet_tree, &indexes_table);

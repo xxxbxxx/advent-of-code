@@ -14,7 +14,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
     //    defer arena_alloc.deinit();
     //    const arena = arena_alloc.allocator();
 
-    var it = std.mem.tokenize(u8, input, "\n");
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
     const player1_start_pos: u4 = if (tools.match_pattern("Player 1 starting position: {}", it.next().?)) |val| @intCast(val[0].imm - 1) else unreachable;
     const player2_start_pos: u4 = if (tools.match_pattern("Player 2 starting position: {}", it.next().?)) |val| @intCast(val[0].imm - 1) else unreachable;
 
@@ -66,26 +66,26 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
                     while (score1 <= victory_score + 9) : (score1 += 1) {
                         var score2: u32 = 0;
                         while (score2 <= victory_score + 9) : (score2 += 1) {
+                            const ptr = (&(&(&(&(&cardinal[turn])[score1])[score2])[pos1])[pos2]);
+
                             for (rolls) |roll| {
                                 const prevpos1 = (pos1 + 10 - roll.score) % 10;
                                 const prevpos2 = (pos2 + 10 - roll.score) % 10;
                                 if (score1 >= (pos1 + 1) and (turn % 2 == 1)) {
                                     const prevscore1 = score1 - (pos1 + 1);
                                     if (prevscore1 < victory_score and score2 < victory_score)
-                                        cardinal[turn][score1][score2][pos1][pos2] +=
-                                            cardinal[turn - 1][prevscore1][score2][prevpos1][pos2] * roll.nb;
+                                        ptr.* += (&(&(&(&cardinal[turn - 1])[prevscore1])[score2])[prevpos1])[pos2] * roll.nb;
                                 }
                                 if (score2 >= (pos2 + 1) and (turn % 2 == 0)) {
                                     const prevscore2 = score2 - (pos2 + 1);
                                     if (prevscore2 < victory_score and score1 < victory_score)
-                                        cardinal[turn][score1][score2][pos1][pos2] +=
-                                            cardinal[turn - 1][score1][prevscore2][pos1][prevpos2] * roll.nb;
+                                        ptr.* += (&(&(&(&cardinal[turn - 1])[score1])[prevscore2])[pos1])[prevpos2] * roll.nb;
                                 }
                             }
-                            if (cardinal[turn][score1][score2][pos1][pos2] > 0)
-                                trace("card[turn: {d}][score1: {d}][score2: {d}][p1: {d}][p2: {d}]={d}\n", .{ turn, score1, score2, pos1, pos2, cardinal[turn][score1][score2][pos1][pos2] });
-                            wins1 += @intFromBool(score1 >= victory_score and score2 < victory_score) * cardinal[turn][score1][score2][pos1][pos2];
-                            wins2 += @intFromBool(score1 < victory_score and score2 >= victory_score) * cardinal[turn][score1][score2][pos1][pos2];
+                            if (ptr.* > 0)
+                                trace("card[turn: {d}][score1: {d}][score2: {d}][p1: {d}][p2: {d}]={d}\n", .{ turn, score1, score2, pos1, pos2, ptr.* });
+                            wins1 += @intFromBool(score1 >= victory_score and score2 < victory_score) * ptr.*;
+                            wins2 += @intFromBool(score1 < victory_score and score2 >= victory_score) * ptr.*;
                         }
                     }
                 }

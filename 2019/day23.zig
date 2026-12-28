@@ -17,7 +17,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const boot_image = try allocator.alloc(Computer.Data, int_count);
     defer allocator.free(boot_image);
     {
-        var it = std.mem.split(u8, input, ",");
+        var it = std.mem.splitScalar(u8, input, ',');
         var i: usize = 0;
         while (it.next()) |num| : (i += 1) {
             const trimmed = std.mem.trim(u8, num, " \n\r\t");
@@ -31,7 +31,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     const Packet = [2]Computer.Data;
     const NIC = struct {
         cpu: Computer,
-        in_queue: std.ArrayList(Packet),
+        in_queue: std.array_list.Managed(Packet),
         in_index: u32,
         out_packet: Packet,
         out_dest: u32,
@@ -40,12 +40,12 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     var prev_nat: ?Packet = undefined;
     var nat: ?Packet = undefined;
     var cpus: [50]NIC = undefined;
-    for (cpus, 0..) |*c, i| {
+    for (&cpus, 0..) |*c, i| {
         c.cpu = Computer{
             .name = try std.fmt.allocPrint(allocator, "Computer n°{}", .{i}),
             .memory = try allocator.alloc(Computer.Data, 5000),
         };
-        c.in_queue = std.ArrayList(Packet).init(allocator);
+        c.in_queue = std.array_list.Managed(Packet).init(allocator);
         c.in_index = 0;
         c.out_packet = undefined;
         c.out_index = 0;
@@ -53,16 +53,16 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
 
         c.cpu.boot(boot_image);
         trace("starting {s}\n", .{c.cpu.name});
-        _ = async c.cpu.run();
+        c.cpu.run();
 
         assert(c.cpu.io_mode == .input);
         c.cpu.io_port = @intCast(i);
         trace("wrting input to {s} = {}\n", .{ c.cpu.name, c.cpu.io_port });
         trace("resuming {s}\n", .{c.cpu.name});
-        resume c.cpu.io_runframe;
+        c.cpu.run();
     }
     defer {
-        for (cpus) |c| {
+        for (&cpus) |*c| {
             c.in_queue.deinit();
             allocator.free(c.cpu.memory);
             allocator.free(c.cpu.name);
@@ -74,7 +74,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
 
     while (true) {
         var net_idle = true;
-        for (cpus) |*c| {
+        for (&cpus) |*c| {
             assert(!c.cpu.is_halted());
             if (c.cpu.io_mode == .input) {
                 if (c.in_queue.items.len == 0) {
@@ -112,7 +112,7 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
                 }
             }
             trace("resuming {s}\n", .{c.cpu.name});
-            resume c.cpu.io_runframe;
+            c.cpu.run();
         }
 
         if (net_idle and nat != null) {
@@ -129,8 +129,8 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) tools.RunError![2][]
     }
 
     return [_][]const u8{
-        try std.fmt.allocPrint(allocator, "{}", .{ans1}),
-        try std.fmt.allocPrint(allocator, "{}", .{ans2}),
+        try std.fmt.allocPrint(allocator, "{?}", .{ans1}),
+        try std.fmt.allocPrint(allocator, "{?}", .{ans2}),
     };
 }
 

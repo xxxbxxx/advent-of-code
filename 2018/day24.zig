@@ -52,11 +52,11 @@ fn doOneFight(armies: [2][]Group, allocator: std.mem.Allocator) ![2]u32 {
         std.mem.sort(Group, army, {}, betterEffectivePower);
     }
 
-    var attacks = std.ArrayList(Attack).init(arena.allocator());
+    var attacks = std.array_list.Managed(Attack).init(arena.allocator());
     defer attacks.deinit();
 
     for (armies, 0..) |army, i| {
-        var potential_targets = std.ArrayList(?Group).init(arena.allocator());
+        var potential_targets = std.array_list.Managed(?Group).init(arena.allocator());
         defer potential_targets.deinit();
         for (armies[1 - i]) |g| try potential_targets.append(if (g.unit_count > 0) g else null);
 

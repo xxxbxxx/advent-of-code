@@ -34,10 +34,10 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     defer allocator.free(path_work_buf);
 
     const ans1 = ans: {
-        var graph = std.AutoArrayHashMap(Vec2, []Entry).init(allocator);
-        defer graph.deinit();
-        try graph.put(start, &[0]Entry{});
-        try graph.put(end, &[0]Entry{});
+        var graph: std.array_hash_map.Auto(Vec2, []Entry) = .empty;
+        defer graph.deinit(allocator);
+        try graph.put(allocator, start, &[0]Entry{});
+        try graph.put(allocator, end, &[0]Entry{});
 
         const Node2 = struct {
             from: u16,
@@ -45,11 +45,11 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             p: Vec2,
             prev: Vec2,
         };
-        var agenda = std.ArrayList(Node2).init(allocator);
+        var agenda = std.array_list.Managed(Node2).init(allocator);
         defer agenda.deinit();
         try agenda.append(.{ .from = 0, .steps = &[0]Vec2{}, .p = start, .prev = start });
 
-        while (agenda.popOrNull()) |n| {
+        while (agenda.pop()) |n| {
             assert(map.at(n.p) != '#');
 
             var nb_options: u8 = 0;
@@ -74,7 +74,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             }
             if (nb_options > 1 or @reduce(.And, n.p == end)) {
                 // new grpah node
-                const slot = try graph.getOrPut(n.p);
+                const slot = try graph.getOrPut(allocator, n.p);
                 if (!slot.found_existing) slot.value_ptr.* = &[0]Entry{};
                 const new = try arena.realloc(slot.value_ptr.*, slot.value_ptr.len + 1);
                 new[slot.value_ptr.len] = .{ .from = n.from, .steps = n.steps };
@@ -108,10 +108,10 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     const ans2 = ans: {
-        var graph = std.AutoArrayHashMap(Vec2, []Entry).init(allocator);
-        defer graph.deinit();
-        try graph.put(start, &[0]Entry{});
-        try graph.put(end, &[0]Entry{});
+        var graph: std.array_hash_map.Auto(Vec2, []Entry) = .empty;
+        defer graph.deinit(allocator);
+        try graph.put(allocator, start, &[0]Entry{});
+        try graph.put(allocator, end, &[0]Entry{});
 
         const Node2 = struct {
             from: u16,
@@ -119,13 +119,13 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             p: Vec2,
             prev: Vec2,
         };
-        var agenda = std.ArrayList(Node2).init(allocator);
+        var agenda = std.array_list.Managed(Node2).init(allocator);
         defer agenda.deinit();
         try agenda.append(.{ .from = 0, .steps = &[0]Vec2{}, .p = start, .prev = start });
 
         var visit: tools.Map(u8, 256, 256, false) = .{ .default_tile = 0 };
 
-        while (agenda.popOrNull()) |n| {
+        while (agenda.pop()) |n| {
             assert(map.at(n.p) != '#');
             visit.set(n.p, 1 + (visit.get(n.p) orelse 0));
 
@@ -150,7 +150,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 }
             }
             if (nb_options > 1 or @reduce(.And, n.p == end)) {
-                const slot = try graph.getOrPut(n.p);
+                const slot = try graph.getOrPut(allocator, n.p);
                 if (!slot.found_existing) slot.value_ptr.* = &[0]Entry{};
                 const new = try arena.realloc(slot.value_ptr.*, slot.value_ptr.len + 1);
                 new[slot.value_ptr.len] = .{ .from = n.from, .steps = n.steps };

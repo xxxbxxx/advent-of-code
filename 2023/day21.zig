@@ -27,13 +27,13 @@ fn computeReachableTiles(allocator: std.mem.Allocator, map: *const Map, comptime
     defer allocator.free(visited);
     @memset(visited, false);
 
-    var agenda = std.PriorityQueue(Entry, void, Entry.order).init(allocator, {});
-    defer agenda.deinit();
-    try agenda.ensureTotalCapacity(nb_steps * nb_steps);
+    var agenda: std.PriorityQueue(Entry, void, Entry.order) = .empty;
+    defer agenda.deinit(allocator);
+    try agenda.ensureTotalCapacity(allocator, nb_steps * nb_steps);
 
-    try agenda.add(.{ .p = start, .steps = 0 });
+    try agenda.push(allocator, .{ .p = start, .steps = 0 });
     var count: u32 = 0;
-    while (agenda.removeOrNull()) |it| {
+    while (agenda.pop()) |it| {
         const ns = it.steps + 1;
         for (tools.Vec.cardinal4_dirs) |dir| {
             const p = it.p + dir;
@@ -57,7 +57,7 @@ fn computeReachableTiles(allocator: std.mem.Allocator, map: *const Map, comptime
             if (ns % 2 == 0)
                 count += 1; // on compte au fur et à mesure, en se basant sur le fait que n'importe quel endroit visité reste bon pour le nombre de pas voulu si on fait un aller retour.
             if (ns < nb_steps)
-                try agenda.add(.{ .p = p, .steps = ns });
+                try agenda.push(allocator, .{ .p = p, .steps = ns });
         }
     }
 
@@ -98,7 +98,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     };
 
     const ans2 = ans: {
-        const target_steps: u32 = if (is_example) 5000 else 26501365; // 26501365 = size*19093 + size/2 (pour aller au bord)	size = 131   (+ louche: diamant dans l'input + les lignes horiz et verticales sans obstacles)
+        const target_steps: u32 = if (is_example) 5000 else 26501365; // 26501365 = size*19093 + size/2 (pour aller au bord) size = 131 (+ louche: diamant dans l'input + les lignes horiz et verticales sans obstacles)
         var map_steps: [2]Map = .{ .{ .default_tile = '.' }, .{ .default_tile = '.' } };
         map_steps[0].set(center, 'S');
         const size: u32 = @intCast(map.bbox.max[0] + 1);

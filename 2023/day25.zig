@@ -17,21 +17,21 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     defer arena_alloc.deinit();
     const arena = arena_alloc.allocator();
     const names, const nodes, const links = input: {
-        var _nodes = std.StringArrayHashMap(Node).init(arena);
-        var _links = std.AutoArrayHashMap(Link, void).init(arena);
+        var _nodes: std.array_hash_map.String(Node) = .empty;
+        var _links: std.array_hash_map.Auto(Link, void) = .empty;
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             if (tools.match_pattern("{}: {}", line)) |vals| {
-                try _nodes.ensureUnusedCapacity(10); // pour que n0 ne soit pas invalidé quand on rajoute les n1..
-                const n0 = try _nodes.getOrPut(vals[0].lit);
+                try _nodes.ensureUnusedCapacity(arena, 10); // pour que n0 ne soit pas invalidé quand on rajoute les n1..
+                const n0 = try _nodes.getOrPut(arena, vals[0].lit);
                 if (!n0.found_existing) n0.value_ptr.* = .{};
-                var it2 = std.mem.tokenize(u8, vals[1].lit, " ");
+                var it2 = std.mem.tokenizeScalar(u8, vals[1].lit, ' ');
                 while (it2.next()) |name| {
-                    const n1 = try _nodes.getOrPut(name);
+                    const n1 = try _nodes.getOrPut(arena, name);
                     if (!n1.found_existing) n1.value_ptr.* = .{};
                     const link = Link{ .a = @intCast(@min(n1.index, n0.index)), .b = @intCast(@max(n1.index, n0.index)) };
-                    const l = try _links.getOrPutValue(link, {});
+                    const l = try _links.getOrPutValue(arena, link, {});
                     //std.debug.print("add {s}-{s}: {} {} {}\n", .{ vals[0].lit, name, n0.index, n1.index, l.index});
                     n0.value_ptr.links = try appendIfNotFound(u16, arena, n0.value_ptr.links, @intCast(l.index));
                     n1.value_ptr.links = try appendIfNotFound(u16, arena, n1.value_ptr.links, @intCast(l.index));
@@ -48,13 +48,13 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
             @memset(counters, 0);
             const visited = try allocator.alloc(bool, nodes.len);
             defer allocator.free(visited);
-            var agenda = std.ArrayList(u16).init(allocator);
+            var agenda = std.array_list.Managed(u16).init(allocator);
             defer agenda.deinit();
             for (nodes, 0..) |_, start| {
                 try agenda.insert(0, @intCast(start));
                 @memset(visited, false);
                 visited[start] = true;
-                while (agenda.popOrNull()) |n| {
+                while (agenda.pop()) |n| {
                     for (nodes[n].links) |l| {
                         const other = if (links[l].a == n) links[l].b else links[l].a;
                         if (!visited[other]) {
@@ -129,7 +129,7 @@ fn findClusters(arena: std.mem.Allocator, allocator: std.mem.Allocator, nodes: [
         }
     }
 
-    var cluster_sizes = std.ArrayList(u16).init(arena);
+    var cluster_sizes = std.array_list.Managed(u16).init(arena);
     defer cluster_sizes.deinit();
     for (counts) |c| {
         if (c > 0) try cluster_sizes.append(c);

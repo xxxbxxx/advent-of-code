@@ -20,7 +20,9 @@ fn iswall_at(p: Vec2) bool {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -38,6 +40,7 @@ pub fn main() anyerror!void {
         //trace("{}\n", .{node.state});
         if (node.state.x == 31 and node.state.y == 39) {
             try stdout.print("steps = {}\n", .{@as(u32, node.steps)});
+            try stdout.flush();
             //continue;
         }
         if (node.steps >= 50)
@@ -51,4 +54,5 @@ pub fn main() anyerror!void {
         }
     }
     try stdout.print("a = {}\n", .{bfs.visited.count()});
+    try stdout.flush();
 }

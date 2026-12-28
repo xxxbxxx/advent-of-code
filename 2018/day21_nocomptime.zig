@@ -6,7 +6,7 @@ fn pgcd(_a: u64, _b: u64) u64 {
     var a = _a;
     var b = _b;
     while (b != 0) {
-        var t = b;
+        const t = b;
         b = a % b;
         a = t;
     }
@@ -48,10 +48,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         ip: u32,
         prg: []Insn,
     } = param: {
-        var prg = std.ArrayList(Insn).init(arena.allocator());
+        var prg = std.array_list.Managed(Insn).init(arena.allocator());
         var ip: ?u32 = null;
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{} {} {} {}", line)) |fields| {
                 const op = try tools.nameToEnum(Opcode, fields[0].lit);
@@ -74,14 +74,14 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
             reg: Registers = .{ 0, 0, 0, 0, 0, 0 },
             //ip: u32 = 0,
         };
-        var states = try allocator.alloc(State, 1); // 16 * 1024 * 1024);
+        const states = try allocator.alloc(State, 1); // 16 * 1024 * 1024);
         defer allocator.free(states);
         for (states, 0..) |*s, i| {
-            s.* = State{ .reg = .{ @as(u32, @intCast(i)), 0, 0, 0, 0, 0 } }; // 13443200
+            s.* = State{ .reg = .{ @intCast(i), 0, 0, 0, 0, 0 } }; // 13443200
         }
         var cycles: u32 = 0;
         while (true) {
-            for (states, 0..) |*s, i| {
+            for (states) |*s| {
                 const ip = s.reg[param.ip];
                 s.reg = eval(param.prg[ip].op, param.prg[ip].par, s.reg);
                 s.reg[param.ip] += 1;

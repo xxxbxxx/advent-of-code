@@ -2,7 +2,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const tools = @import("tools");
 
-var cache = [_]?u64{null} ** 256;
+var cache: [256]?u64 = @splat(null);
 fn count(adapters: []u1) u64 {
     if (adapters.len == 0) return 1;
     if (cache[adapters.len]) |v| return v;
@@ -19,10 +19,10 @@ fn count(adapters: []u1) u64 {
 pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     //var adapters_list: [100]u32 = undefined;
     //var nb_adapters: u32 = 0;
-    var adapters = [_]u1{0} ** 256;
+    var adapters: [256]u1 = @splat(0);
     var device: u32 = 0;
     {
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             const v = try std.fmt.parseInt(u32, line, 10);
             assert(adapters[v] == 0);
@@ -57,6 +57,26 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\16
+        \\10
+        \\15
+        \\5
+        \\1
+        \\11
+        \\7
+        \\19
+        \\6
+        \\12
+        \\4
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("35", res[0]);
+    try std.testing.expectEqualStrings("8", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day10.txt", run);

@@ -20,16 +20,17 @@ pub fn main() anyerror!void {
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day2.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day2.txt", allocator, .limited(1024 * 1024));
 
     var paper: u32 = 0;
     var ribbon: u32 = 0;
-    var it = std.mem.split(u8, text, "\n");
+    var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line| {
         if (line.len == 0)
             continue;
-        var dim = std.mem.split(u8, line, "x");
+        var dim = std.mem.splitScalar(u8, line, 'x');
         var dims = [_]u32{ 0, 0, 0 };
         var i: u32 = 0;
         while (dim.next()) |d| {
@@ -59,8 +60,12 @@ pub fn main() anyerror!void {
         trace("box: {}x{}x{}  paper={}+{}  ribbon={}+{}\n", l, w, h, 2 * (face1 + face2 + face3), smallface, smallperimeter, volume);
     }
 
-    const out = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const out = &stdout_writer.interface;
+
     try out.print("paper={} ribbon={}\n", paper, ribbon);
+    try out.flush();
 
     //    return error.SolutionNotFound;
 }

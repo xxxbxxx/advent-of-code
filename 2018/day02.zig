@@ -8,9 +8,9 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
     // part1
     {
-        var it = std.mem.tokenize(u8, input, ", \n\r\t");
+        var it = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (it.next()) |line| {
-            var letter_count = [1]u8{0} ** 128;
+            var letter_count: [128]u8 = @splat(0);
             for (line) |c| {
                 letter_count[c] += 1;
             }
@@ -30,9 +30,9 @@ pub fn run(input: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const ans2 = blk: {
-        var outer = std.mem.tokenize(u8, input, ", \n\r\t");
+        var outer = std.mem.tokenizeAny(u8, input, ", \n\r\t");
         while (outer.next()) |outer_line| {
-            var inner = std.mem.tokenize(u8, input, ", \n\r\t");
+            var inner = std.mem.tokenizeAny(u8, input, ", \n\r\t");
             while (inner.next()) |inner_line| {
                 assert(outer_line.len == inner_line.len);
                 var diffs: usize = 0;

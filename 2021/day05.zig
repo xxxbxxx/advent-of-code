@@ -30,7 +30,7 @@ pub fn run(input: []const u8, gpa: std.mem.Allocator) tools.RunError![2][]const 
         //    }
         //};
 
-        var it = std.mem.tokenize(u8, input, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{},{} -> {},{}", line)) |val| {
                 const a = Vec2{ @as(i32, @intCast(val[0].imm)), @as(i32, @intCast(val[1].imm)) };

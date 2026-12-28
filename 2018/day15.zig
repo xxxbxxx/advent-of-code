@@ -151,7 +151,7 @@ fn playout(cavern: *const Map, units: []Unit) u32 {
 
         var alive = [2]bool{ false, false };
         for (units) |it| {
-            if (it.hit_points != 0) alive[@intFromEnum(it.type)] = true;
+            if (it.hit_points != 0) alive[@backingInt(it.type)] = true;
         }
         if (!alive[0] or !alive[1]) {
             return round;
@@ -172,7 +172,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
 
         var nb_units: usize = 0;
         var y: i32 = 0;
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             for (line, 0..) |sq, i| {
                 const p = Vec2{ .x = @as(i32, @intCast(i)), .y = y };

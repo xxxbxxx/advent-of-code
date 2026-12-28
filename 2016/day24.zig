@@ -12,7 +12,7 @@ const Map = tools.Map(200, 100, false);
 const Vec2 = tools.Vec2;
 
 fn compute_dists(start: u8, map: *const Map, dists: []u32) void {
-    var dmap_max: [200 * 100]u16 = [1]u16{9999} ** (200 * 100);
+    var dmap_max: [200 * 100]u16 = @splat(9999);
     assert(map.bbox.min.x == 0 and map.bbox.min.y == 0);
     const w = @as(u32, @intCast(map.bbox.max.x)) + 1;
     const h = @as(u32, @intCast(map.bbox.max.y)) + 1;
@@ -67,14 +67,17 @@ fn fact(n: u32) u32 {
     return f;
 }
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day24.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day24.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
     var map = Map{ .default_tile = 0 };
@@ -144,6 +147,7 @@ pub fn main() anyerror!void {
                 best_dist = dist;
         }
         try stdout.print("best dist = {}\n", .{best_dist});
+        try stdout.flush();
     }
 
     // part 2:
@@ -182,5 +186,6 @@ pub fn main() anyerror!void {
                 best_dist = dist;
         }
         try stdout.print("best dist avec retour = {}\n", .{best_dist});
+        try stdout.flush();
     }
 }

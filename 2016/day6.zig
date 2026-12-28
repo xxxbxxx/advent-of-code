@@ -8,18 +8,21 @@ fn trace(comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
-    const limit = 1 * 1024 * 1024 * 1024;
-    const text = try std.fs.cwd().readFileAlloc(allocator, "day6.txt", limit);
+    const io = std.Io.Threaded.global_single_threaded.io();
+
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "day6.txt", allocator, .limited(1024 * 1024));
     defer allocator.free(text);
 
-    var counts: [8][26]u16 = [1][26]u16{[1]u16{0} ** 26} ** 8;
+    var counts: [8][26]u16 = @splat(@splat(0));
     {
-        var it = std.mem.tokenize(u8, text, "\n");
+        var it = std.mem.tokenizeScalar(u8, text, '\n');
         while (it.next()) |line_full| {
             const line = std.mem.trim(u8, line_full, " \n\r\t");
             if (line.len == 0)
@@ -43,6 +46,7 @@ pub fn main() anyerror!void {
     }
 
     try stdout.print("answer='{}'\n", .{&word});
+    try stdout.flush();
 
     //    return error.SolutionNotFound;
 }

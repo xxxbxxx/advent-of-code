@@ -58,7 +58,9 @@ fn knotHash(str: []const u8) u128 {
 }
 
 pub fn main() anyerror!void {
-    const stdout = std.io.getStdOut().writer();
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_writer = std.fs.File.stdout().writer(&stdout_buffer);
+    const stdout = &stdout_writer.interface;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
@@ -131,7 +133,7 @@ pub fn main() anyerror!void {
     }
 
     var regions = blk: {
-        var used = [1]bool{false} ** (128 * 128);
+        var used: [128 * 128]bool = @splat(false);
         var total: u32 = 0;
         for (disk) |d| {
             if (d == 0) continue;
@@ -143,4 +145,5 @@ pub fn main() anyerror!void {
     };
 
     try stdout.print("sectors={} regions={}\n", .{ sectors, regions });
+    try stdout.flush();
 }

@@ -16,7 +16,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         var map: Map = .{ .default_tile = '.' };
         {
             var p: Vec2 = .{ 0, 0 };
-            var it = std.mem.tokenize(u8, text, "\n\r\t");
+            var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
             while (it.next()) |line| {
                 const vals = tools.match_pattern("{} {} ({})", line) orelse continue;
                 const dir = vals[0].lit;
@@ -54,7 +54,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
         var prev: Vec2 = p0;
         var p: Vec2 = p0;
 
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             const vals = tools.match_pattern("{} ({})", line) orelse continue;
             _ = vals[0].lit;
@@ -102,12 +102,12 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
                 return (a.x < b.x);
             }
         };
-        var edges = std.ArrayList(VerticalEdge).init(allocator);
+        var edges = std.array_list.Managed(VerticalEdge).init(allocator);
         defer edges.deinit();
 
         var p: Vec2 = .{ 0, 0 };
         var bbox = tools.BBox.empty;
-        var it = std.mem.tokenize(u8, text, "\n\r\t");
+        var it = std.mem.tokenizeAny(u8, text, "\n\r\t");
         while (it.next()) |line| {
             const vals = tools.match_pattern("{} ({})", line) orelse continue;
             _ = vals[0].lit;
@@ -138,7 +138,7 @@ pub fn run(text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 {
 
         // rasterize
         var sum: i64 = 0;
-        var line_edges = std.ArrayList(VerticalEdge).init(allocator);
+        var line_edges = std.array_list.Managed(VerticalEdge).init(allocator);
         defer line_edges.deinit();
 
         var start_index: usize = 0;

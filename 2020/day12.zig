@@ -8,7 +8,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const ans1 = ans: {
         var p = Vec2{ .x = 0, .y = 0 };
         var d = Vec2{ .x = 1, .y = 0 };
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             const action = line[0];
             const amount = try std.fmt.parseInt(i32, line[1..], 10);
@@ -55,7 +55,7 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const ans2 = ans: {
         var p = Vec2{ .x = 0, .y = 0 };
         var d = Vec2{ .x = 10, .y = -1 };
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             const action = line[0];
             const amount = try std.fmt.parseInt(i32, line[1..], 10);
@@ -103,6 +103,20 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test {
+    const res = try run(
+        \\F10
+        \\N3
+        \\F7
+        \\R90
+        \\F11
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("25", res[0]);
+    try std.testing.expectEqualStrings("286", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day12.txt", run);

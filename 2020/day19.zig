@@ -29,7 +29,7 @@ const Grammar = struct {
     }
     fn deinit(self: *@This()) void {
         if (self.memoize_cache) |*memo|
-            memo.deinit();
+            memo.deinit(self.arena.allocator());
         self.arena.deinit();
     }
 
@@ -253,7 +253,7 @@ fn reduce(grammar: *const Grammar, allocator: std.mem.Allocator) !Grammar {
 
         if (do_dce) { // dce
             max_rule = 0;
-            var used = [_]bool{false} ** 200;
+            var used: [200]bool = @splat(false);
             used[0] = true; // pin entry-point
             for (g.rules) |r| {
                 for (r.alts) |a| {
@@ -320,7 +320,7 @@ fn match(text: []const u8, r: u8, g: *Grammar) bool {
     if (text.len < g.rules[r].min_len) return false;
 
     if (g.memoize_cache == null) {
-        g.memoize_cache = Grammar.MemoizeCache.init(g.arena.allocator());
+        g.memoize_cache = .empty;
     }
 
     if (g.memoize_cache) |*memo| {
@@ -334,7 +334,7 @@ fn match(text: []const u8, r: u8, g: *Grammar) bool {
     } else false;
 
     if (g.memoize_cache) |*memo| {
-        memo.put(.{ .ptr = @intFromPtr(text.ptr), .len = @intCast(text.len), .r = r }, ok) catch unreachable;
+        memo.put(g.arena.allocator(), .{ .ptr = @intFromPtr(text.ptr), .len = @intCast(text.len), .r = r }, ok) catch unreachable;
     }
     return ok;
 }
@@ -349,10 +349,10 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     const param: struct {
         mesgs: [][]const u8,
     } = blk: {
-        var mesgs = std.ArrayList([]const u8).init(arena.allocator());
+        var mesgs = std.array_list.Managed([]const u8).init(arena.allocator());
         const rules = grammar.rules;
 
-        var it = std.mem.tokenize(u8, input_text, "\n\r");
+        var it = std.mem.tokenizeAny(u8, input_text, "\n\r");
         while (it.next()) |line| {
             if (tools.match_pattern("{}: \"{}\"", line)) |fields| { //44: "a"
                 const name: u8 = @intCast(fields[0].imm);
@@ -374,6 +374,13 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
                 const r1: u8 = @intCast(fields[2].imm);
                 assert(rules[name].alts.len == 0);
                 rules[name] = try grammar.newRuleSimple(&[_][]const u8{ &[_]u8{r0}, &[_]u8{r1} });
+            } else if (tools.match_pattern("{}: {} {} {}", line)) |fields| { //0: 4 1 5
+                const name: u8 = @intCast(fields[0].imm);
+                const r0: u8 = @intCast(fields[1].imm);
+                const r1: u8 = @intCast(fields[2].imm);
+                const r2: u8 = @intCast(fields[3].imm);
+                assert(rules[name].alts.len == 0);
+                rules[name] = try grammar.newRuleSimple(&[_][]const u8{&[_]u8{ r0, r1, r2 }});
             } else if (tools.match_pattern("{}: {} {}", line)) |fields| { //44: 82 117
                 const name: u8 = @intCast(fields[0].imm);
                 const r0: u8 = @intCast(fields[1].imm);
@@ -411,10 +418,16 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
     };
 
     const ans2 = ans: {
-        // 8: 42 | 42 8
-        // 11: 42 31 | 42 11 31
-        grammar.rules[8] = try grammar.newRuleSimple(&[_][]const u8{ &[_]u8{42}, &[_]u8{ 42, 8 } });
-        grammar.rules[11] = try grammar.newRuleSimple(&[_][]const u8{ &[_]u8{ 42, 31 }, &[_]u8{ 42, 11, 31 } });
+        // On applique les modifs part 2 seulement si la grammaire a les
+        // règles nécessaires (42 et 31). L'exemple part 1 AoC ne les définit
+        // pas, et créer des règles récursives qui référencent des règles
+        // inexistantes fait boucler reduce() à l'infini.
+        if (grammar.rules[42].alts.len > 0 and grammar.rules[31].alts.len > 0) {
+            // 8: 42 | 42 8
+            // 11: 42 31 | 42 11 31
+            grammar.rules[8] = try grammar.newRuleSimple(&[_][]const u8{ &[_]u8{42}, &[_]u8{ 42, 8 } });
+            grammar.rules[11] = try grammar.newRuleSimple(&[_][]const u8{ &[_]u8{ 42, 31 }, &[_]u8{ 42, 11, 31 } });
+        }
 
         var g = try reduce(&grammar, allocator);
         defer g.deinit();
@@ -430,6 +443,90 @@ pub fn run(input_text: []const u8, allocator: std.mem.Allocator) ![2][]const u8 
         try std.fmt.allocPrint(allocator, "{}", .{ans1}),
         try std.fmt.allocPrint(allocator, "{}", .{ans2}),
     };
+}
+
+test "day19 part1 AoC example" {
+    const res = try run(
+        \\0: 4 1 5
+        \\1: 2 3 | 3 2
+        \\2: 4 4 | 5 5
+        \\3: 4 5 | 5 4
+        \\4: "a"
+        \\5: "b"
+        \\
+        \\ababbb
+        \\bababa
+        \\abbbab
+        \\aaabbb
+        \\aaaabbb
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    try std.testing.expectEqualStrings("2", res[0]);
+    // Part 2 : les règles 42/31 n'existent pas dans cette grammaire, donc
+    // pas de modification appliquée. Le résultat devrait être identique à part 1.
+    try std.testing.expectEqualStrings("2", res[1]);
+}
+
+test "day19 part2 AoC example" {
+    // Exemple AoC officiel part 2 (texte exact de adventofcode.com).
+    // Le code remplace 8: 42 par 8: 42 | 42 8 et 11: 42 31 par 11: 42 31 | 42 11 31.
+    // Sans modif : 3 messages matchent. Avec modif : 12 messages matchent.
+    const res = try run(
+        \\42: 9 14 | 10 1
+        \\9: 14 27 | 1 26
+        \\10: 23 14 | 28 1
+        \\1: "a"
+        \\11: 42 31
+        \\5: 1 14 | 15 1
+        \\19: 14 1 | 14 14
+        \\12: 24 14 | 19 1
+        \\16: 15 1 | 14 14
+        \\31: 14 17 | 1 13
+        \\6: 14 14 | 1 14
+        \\2: 1 24 | 14 4
+        \\0: 8 11
+        \\13: 14 3 | 1 12
+        \\15: 1 | 14
+        \\17: 14 2 | 1 7
+        \\23: 25 1 | 22 14
+        \\28: 16 1
+        \\4: 1 1
+        \\20: 14 14 | 1 15
+        \\3: 5 14 | 16 1
+        \\27: 1 6 | 14 18
+        \\14: "b"
+        \\21: 14 1 | 1 14
+        \\25: 1 1 | 1 14
+        \\22: 14 14
+        \\8: 42
+        \\26: 14 22 | 1 20
+        \\18: 15 15
+        \\7: 14 5 | 1 21
+        \\24: 14 1
+        \\
+        \\abbbbbabbbaaaababbaabbbbabababbbabbbbbbabaaaa
+        \\bbabbbbaabaabba
+        \\babbbbaabbbbbabbbbbbaabaaabaaa
+        \\aaabbbbbbaaaabaababaabababbabaaabbababababaaa
+        \\bbbbbbbaaaabbbbaaabbabaaa
+        \\bbbababbbbaaaaaaaabbababaaababaabab
+        \\ababaaaaaabaaab
+        \\ababaaaaabbbaba
+        \\baabbaaaabbaaaababbaababb
+        \\abbbbabbbbaaaababbbbbbaaaababb
+        \\aaaaabbaabaaaaababaa
+        \\aaaabbaaaabbaaa
+        \\aaaabbaabbaaaaaaabbbabbbaaabbaabaaa
+        \\babaaabbbaaabaababbaabababaaab
+        \\aabbbbbaabbbaaaaaabbbbbababaaaaabbaaabba
+    , std.testing.allocator);
+    defer std.testing.allocator.free(res[0]);
+    defer std.testing.allocator.free(res[1]);
+    // Part 1 avec règles originales : 3 messages matchent
+    // Part 2 avec règles modifiées : 12 messages matchent
+    try std.testing.expectEqualStrings("3", res[0]);
+    try std.testing.expectEqualStrings("12", res[1]);
 }
 
 pub const main = tools.defaultMain("2020/input_day19.txt", run);
